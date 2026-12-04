@@ -131,6 +131,17 @@ module Advanced =
         )
         |> String.concat "\n"
 
+#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON)
+    let private fileLocks =
+        System.Collections.Concurrent.ConcurrentDictionary<string, obj>()
+
+    let private withFileLock (pathStr: string) (action: unit -> 'r) : 'r =
+        let key = System.IO.Path.GetFullPath(pathStr)
+        lock (fileLocks.GetOrAdd(key, fun _ -> obj ())) action
+#else
+    let private withFileLock (_: string) (action: unit -> 'r) : 'r = action ()
+#endif
+
     let runSnapshot
         (config: SnapshotConfig)
         (snapshotName: string)
@@ -143,26 +154,28 @@ module Advanced =
         let snapPath = snapshotFilePath config testFilePath
         let actual = serialize value
 
-        let snapshots =
-            match readFile snapPath with
-            | Some content -> parseSnapshotFile content
-            | None -> Map.empty
+        withFileLock snapPath (fun () ->
+            let snapshots =
+                match readFile snapPath with
+                | Some content -> parseSnapshotFile content
+                | None -> Map.empty
 
-        if update then
-            let newSnapshots = Map.add snapshotName actual snapshots
-            writeFile snapPath (formatSnapshotFile newSnapshots)
-            true, None
-        else
-            match Map.tryFind snapshotName snapshots with
-            | Some expected ->
-                if actual = expected then
-                    true, None
-                else
-                    false, Some expected
-            | None ->
-                if config.AutoCreate && not Scriptorium.Quill.Prelude.isCI then
-                    let newSnapshots = Map.add snapshotName actual snapshots
-                    writeFile snapPath (formatSnapshotFile newSnapshots)
-                    true, None
-                else
-                    false, None
+            if update then
+                let newSnapshots = Map.add snapshotName actual snapshots
+                writeFile snapPath (formatSnapshotFile newSnapshots)
+                true, None
+            else
+                match Map.tryFind snapshotName snapshots with
+                | Some expected ->
+                    if actual = expected then
+                        true, None
+                    else
+                        false, Some expected
+                | None ->
+                    if config.AutoCreate && not Scriptorium.Quill.Prelude.isCI then
+                        let newSnapshots = Map.add snapshotName actual snapshots
+                        writeFile snapPath (formatSnapshotFile newSnapshots)
+                        true, None
+                    else
+                        false, None
+        )

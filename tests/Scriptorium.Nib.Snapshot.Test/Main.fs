@@ -112,6 +112,51 @@ let main _ =
                             ))
                 )
 
+                testAsync (
+                    "concurrent writes to one snapshot file keep every entry",
+                    fun _ ->
+                        async {
+                            let cfg =
+                                { SnapshotConfig.Default with
+                                    DirectoryName = "__parallel__"
+                                }
+
+                            let testFile = __SOURCE_DIRECTORY__ + "/Main.fs"
+                            let snapPath = Advanced.snapshotFilePath cfg testFile
+                            Advanced.writeFile snapPath ""
+
+                            let indices = [ 1..20 ]
+
+                            let! _ =
+                                indices
+                                |> List.map (fun index ->
+                                    async {
+                                        return
+                                            Advanced.runSnapshot
+                                                cfg
+                                                (sprintf "entry %02d" index)
+                                                testFile
+                                                true
+                                                id
+                                                $"content {index}"
+                                    }
+                                )
+                                |> Async.Parallel
+
+                            let expected =
+                                indices
+                                |> List.map (fun index -> sprintf "entry %02d" index, $"content {index}")
+                                |> Map.ofList
+
+                            let actual =
+                                Advanced.readFile snapPath
+                                |> Option.map Advanced.parseSnapshotFile
+                                |> Option.defaultValue Map.empty
+
+                            assertThat actual (isEqualTo expected)
+                        }
+                )
+
             ]
         )
 
