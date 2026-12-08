@@ -1266,6 +1266,81 @@ let main _ =
                         )
 
                         testAsync (
+                            "a slow test does not hold up the tests after it",
+                            // On the BEAM, "first" never sees the write to `isThirdDone`.
+                            skipIfBeam,
+                            fun _ ->
+                                async {
+                                    let isThirdDone = ref false
+
+                                    // With two workers, dealing the tests out upfront would leave
+                                    // "third" waiting for "first".
+                                    let waitForThird =
+                                        async {
+                                            let sw = Prelude.UniversalStopwatch()
+
+                                            while not isThirdDone.Value && sw.ElapsedMs() < 3000 do
+                                                do! Async.Sleep 10
+
+                                            assertThat isThirdDone.Value (isEqualTo true)
+                                        }
+
+                                    let! results =
+                                        runToResultsBounded
+                                            2
+                                            [
+                                                testAsync ("first", fun _ -> waitForThird)
+                                                test ("second", fun _ -> ())
+                                                test ("third", fun _ -> isThirdDone.Value <- true)
+                                            ]
+
+                                    assertThat (List.forall isPassed results) (isEqualTo true)
+                                }
+                        )
+
+                        testAsync (
+                            "a slow test does not hold up the tests after it on the BEAM",
+                            skipIf (not Compiler.isBeam),
+                            fun _ ->
+                                async {
+                                    let sw = Prelude.UniversalStopwatch()
+
+                                    let sleeping (ms: int) =
+                                        testAsync ($"sleep {ms}", fun _ -> Async.Sleep ms)
+
+                                    // Dealt out upfront, the slow tests share a worker: 1200 ms.
+                                    let! _ =
+                                        runToResultsBounded
+                                            2
+                                            [
+                                                sleeping 600
+                                                sleeping 1
+                                                sleeping 600
+                                                sleeping 2
+                                            ]
+
+                                    assertThat (sw.ElapsedMs()) (isLessThan 1100)
+                                }
+                        )
+
+                        testAsync (
+                            "every test runs once",
+                            fun _ ->
+                                async {
+                                    let names = List.init 500 string
+
+                                    let! results =
+                                        names
+                                        |> List.map (fun name -> test (name, fun _ -> ()))
+                                        |> runToResultsBounded 8
+
+                                    assertThat
+                                        (results |> List.map (pathOf >> List.last))
+                                        (isEqualTo names)
+                                }
+                        )
+
+                        testAsync (
                             "results keep declaration order whatever the cap",
                             fun _ ->
                                 async {

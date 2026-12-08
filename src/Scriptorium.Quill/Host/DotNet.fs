@@ -69,6 +69,15 @@ module internal DotNetHost =
                 | trace -> Some trace
 
             member _.WaitForTurn = None
+
+            member _.CreateCounter() =
+                let count = [| -1 |]
+
+                { new ICounter with
+                    member _.Next() =
+                        System.Threading.Interlocked.Increment(&count.[0])
+                }
+
             member _.WithTimeout(ms, computation) = withTimeout ms computation
             member _.WatchEarlyExit(onResult, _) = onResult
             member _.Run(run) = Async.RunSynchronously run
