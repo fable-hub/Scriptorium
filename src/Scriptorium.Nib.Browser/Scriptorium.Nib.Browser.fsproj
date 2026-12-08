@@ -8,12 +8,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Compile Include="Playwright/MissingBindings.fs" />
-        <Compile Include="Playwright/Page.fs" />
-        <Compile Include="Playwright/PageExtensions.fs" />
-        <Compile Include="Playwright/LocatorAssertions.fs" />
-        <Compile Include="Playwright/Browser.fs" />
-        <Compile Include="Playwright/Exports.fs" />
         <Compile Include="UserEvents.fs" />
         <Compile Include="DomAssertion.fs" />
         <Compile Include="BrowserTest.fs" />
@@ -35,7 +29,7 @@
           <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <PackageReference Include="Fable.Promise" />
-        <PackageReference Include="Glutinum.Types" />
+        <PackageReference Include="Glutinum.Playwright" />
     </ItemGroup>
 
 </Project>

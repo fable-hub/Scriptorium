@@ -3,9 +3,10 @@ namespace Scriptorium.Nib.Browser
 open Fable.Core
 open Fable.Core.JS
 open Scriptorium.Nib.Assertion
-open Glutinum.Playwright
+open Glutinum.PlaywrightCore
 
-open type Glutinum.Playwright.Exports
+open type Glutinum.Playwright.types.test.Exports
+
 
 // ---------------------------------------------------------------------------
 // Async assertion type - mirrors Scriptorium.Nib's Assertion<'a, 'b> but with Promise
@@ -110,54 +111,54 @@ module DomAssertions =
                 }
 
     let containText (expected: string) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toContainText(expected))
+        wrap (fun locator -> expect.Invoke(locator).toContainText(expected))
 
     let haveText (expected: string) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toHaveText(expected))
+        wrap (fun locator -> expect.Invoke(locator).toHaveText(expected))
 
     let toBeVisible : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeVisible())
+        wrap (fun locator -> expect.Invoke(locator).toBeVisible())
 
     let beChecked : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeChecked())
+        wrap (fun locator -> expect.Invoke(locator).toBeChecked())
 
     let haveValue (expected: string) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toHaveValue(U2.Case1 expected))
+        wrap (fun locator -> expect.Invoke(locator).toHaveValue(expected))
 
     let beHidden : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeHidden())
+        wrap (fun locator -> expect.Invoke(locator).toBeHidden())
 
     let beDisabled : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeDisabled())
+        wrap (fun locator -> expect.Invoke(locator).toBeDisabled())
 
     let beEnabled : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeEnabled())
+        wrap (fun locator -> expect.Invoke(locator).toBeEnabled())
 
     let beFocused : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeFocused())
+        wrap (fun locator -> expect.Invoke(locator).toBeFocused())
 
     let beEmpty : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeEmpty())
+        wrap (fun locator -> expect.Invoke(locator).toBeEmpty())
 
     let beEditable : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toBeEditable())
+        wrap (fun locator -> expect.Invoke(locator).toBeEditable())
 
     /// Asserts the locator resolves to exactly <c>expected</c> DOM nodes.
     let haveCount (expected: int) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toHaveCount(float expected))
+        wrap (fun locator -> expect.Invoke(locator).toHaveCount(float expected))
 
     /// Asserts the element has an attribute with the given name and value.
     let haveAttribute (name: string) (value: string) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toHaveAttribute(name, U2.Case1 value))
+        wrap (fun locator -> expect.Invoke(locator).toHaveAttribute(name, value))
 
     /// Asserts the element's <c>class</c> attribute exactly matches the given class string.
     let haveClass (expected: string) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toHaveClass(U3.Case1 expected))
+        wrap (fun locator -> expect.Invoke(locator).toHaveClass(expected))
 
     /// Asserts the element's <c>class</c> list contains all classes in <c>expected</c>.
     let containClass (expected: string) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toContainClass(U2.Case1 expected))
+        wrap (fun locator -> expect.Invoke(locator).toContainClass(expected))
 
     /// Asserts the element has the given computed CSS property value.
     let haveCSS (name: string) (value: string) : DomAssertion<Locator> =
-        wrap (fun locator -> expect(locator).toHaveCSS(name, U2.Case1 value))
+        wrap (fun locator -> expect.Invoke(locator).toHaveCSS(name, value))
