@@ -1,5 +1,5 @@
 ---
-last_commit_released: 194b8c70e6c0f258cd9eb808ffd89aaaa2429ea9
+last_commit_released: f3c7a7b176b670d79cd5d0cd4ec39352fde028ec
 ---
 
 # Changelog
@@ -11,6 +11,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 This changelog is generated using [EasyBuild.ShipIt](https://github.com/easybuild-org/EasyBuild.ShipIt).
 
 ⚠ Only edit the front matter metadata at the top of this file. All other changes will be overwritten when a new release is created.
+
+## 1.0.0 - 2026-12-08
+
+### 🏗️ Breaking changes
+
+* Use the Glutinum.Playwright bindings in Nib.Browser (#28) ([f3c7a7b](https://github.com/fable-hub/Scriptorium/commit/f3c7a7b176b670d79cd5d0cd4ec39352fde028ec))
+
+<strong><small>[View changes on Github](https://github.com/fable-hub/Scriptorium/compare/194b8c70e6c0f258cd9eb808ffd89aaaa2429ea9..f3c7a7b176b670d79cd5d0cd4ec39352fde028ec)</small></strong>
 
 ## 0.4.0 - 2026-07-24
 
