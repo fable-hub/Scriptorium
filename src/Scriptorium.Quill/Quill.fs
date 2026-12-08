@@ -79,60 +79,45 @@ module internal Advanced =
     /// Runs `jobs` with at most `maxParallel` of them in flight, returning the results in the order
     /// the jobs were given.
     ///
-    /// The jobs are dealt round-robin into `maxParallel` lanes; a lane awaits its own jobs one after
-    /// another, and the lanes themselves run in parallel. With 7 jobs and 3 lanes:
+    /// Each worker runs one job at a time, taking the next job in the list until none are left:
     ///
-    ///     lane 0 <- jobs 0, 3, 6
-    ///     lane 1 <- jobs 1, 4
-    ///     lane 2 <- jobs 2, 5
-    ///
-    /// so at most 3 jobs are ever executing. A shared work queue would balance the load better, but
-    /// it needs an atomic read-modify-write on the cursor and the five targets do not agree on what
-    /// that is: fable-library has no `Interlocked`, and BEAM jobs run in heap-isolated processes
-    /// whose writes the parent cannot see. Lanes need no shared state at all.
-    ///
-    /// Dealing round-robin rather than in contiguous blocks is what keeps that static split
-    /// tolerable: slow tests tend to sit next to each other in a file, and consecutive jobs land in
-    /// different lanes.
+    ///     worker 0   [ job 0                    ][ job 5 ]
+    ///     worker 1   [ job 1 ][ job 3 ][ job 4 ][ job 6 ]
+    ///     worker 2   [ job 2                         ]
     let runBounded (maxParallel: int) (jobs: Async<'a list> list) : Async<'a list> =
-        // Down to the job count so no lane is left empty, up to 1 so an empty `jobs` - or a
-        // nonsensical `maxParallel` of zero - still yields a runnable lane.
-        let lanes = max 1 (min maxParallel (List.length jobs))
+        // Down to the job count so no worker is left idle, up to 1 so an empty `jobs` - or a
+        // nonsensical `maxParallel` of zero - still yields a runnable worker.
+        let workerCount = max 1 (min maxParallel (List.length jobs))
 
-        if lanes = 1 then
+        if workerCount = 1 then
             runSequentially jobs
         else
-            let indexed = List.indexed jobs
-
-            // One lane: its share of the jobs, awaited strictly in turn, so a lane never overlaps
-            // itself. Each result is tagged with the job's original position for the sort below.
-            let lane (laneIndex: int) =
-                async {
-                    let collected = ResizeArray()
-
-                    for index, job in indexed |> List.filter (fun (i, _) -> i % lanes = laneIndex) do
-                        let! result = job
-                        collected.Add(index, result)
-
-                    return List.ofSeq collected
-                }
-
             async {
-                // The one and only Async.Parallel in the runner, over exactly `lanes` items - which
-                // is what makes the bound global. Calling it per test list instead, as this used to,
-                // bounds nothing: fifteen lists each spawning their children is fifteen times the
-                // intended width.
-                let! laneResults = List.init lanes lane |> Async.Parallel
+                // Shared by all the workers, so that each job is taken once.
+                let counter = Host.current.CreateCounter()
 
-                return
-                    laneResults
-                    |> List.ofArray
-                    |> List.concat
-                    // Lanes hand back 0,3,6 then 1,4 then 2,5 - the sort puts the jobs back in
-                    // declaration order. `collect` then flattens because one job yields a list of
-                    // results, not one: a leaf yields its own, a sequenced list all its children's.
-                    |> List.sortBy fst
-                    |> List.collect snd
+                // Started `workerCount` times. Each start gets its own variables.
+                let worker =
+                    async {
+                        // Not shared, as BEAM processes cannot read each other's arrays.
+                        let jobs = Array.ofList jobs
+                        let collected = ResizeArray()
+                        let index = ref (counter.Next())
+
+                        while index.Value < jobs.Length do
+                            let! result = jobs.[index.Value]
+                            collected.Add(index.Value, result)
+                            index.Value <- counter.Next()
+
+                        return List.ofSeq collected
+                    }
+
+                // The one and only Async.Parallel in the runner, which is what makes the bound
+                // global rather than per test list.
+                let! results = List.replicate workerCount worker |> Async.Parallel
+
+                // Workers finish jobs out of order, so sort the results by job index.
+                return results |> List.ofArray |> List.concat |> List.sortBy fst |> List.collect snd
             }
 
     let execute

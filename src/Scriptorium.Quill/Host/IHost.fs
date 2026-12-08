@@ -1,5 +1,10 @@
 namespace Scriptorium.Quill
 
+type internal ICounter =
+    /// Returns 0, then 1, 2..., and never the same number twice, even to tests running at the same
+    /// time.
+    abstract Next: unit -> int
+
 type internal IHost =
     abstract Platform: TargetPlatform
     /// How many tests the runtime can genuinely run at once. Every target reports the count the
@@ -19,6 +24,7 @@ type internal IHost =
     /// Awaited before each test, on targets where the tests already running need it to make
     /// progress on their timers and I/O.
     abstract WaitForTurn: Async<unit> option
+    abstract CreateCounter: unit -> ICounter
     /// Run <c>computation</c>, failing with a timeout message if it exceeds <c>ms</c>. The budget
     /// covers the body only.
     abstract WithTimeout: ms: int * computation: Async<unit> -> Async<unit>

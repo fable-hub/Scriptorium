@@ -75,6 +75,16 @@ module internal PythonHost =
                 | value -> Some value
 
             member _.WaitForTurn = None
+
+            member _.CreateCounter() =
+                let count = ref -1
+
+                { new ICounter with
+                    member _.Next() =
+                        count.Value <- count.Value + 1
+                        count.Value
+                }
+
             member _.WithTimeout(ms, computation) = withTimeout ms computation
             member _.WatchEarlyExit(onResult, _) = onResult
             member _.Run(run) = Async.RunSynchronously run

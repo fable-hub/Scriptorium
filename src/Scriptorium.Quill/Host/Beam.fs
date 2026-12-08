@@ -50,6 +50,16 @@ module internal BeamHost =
             // time Fable hands the value to an F# `with` binding it is already gone.
             member _.ExceptionStackTrace(_) = None
             member _.WaitForTurn = None
+
+            member _.CreateCounter() =
+                // The only counter that BEAM processes can share.
+                let count: obj = emitErlExpr () "atomics:new(1, [])"
+
+                { new ICounter with
+                    member _.Next() =
+                        emitErlExpr count "(atomics:add_get($0, 1, 1) - 1)"
+                }
+
             member _.WithTimeout(ms, computation) = withTimeout ms computation
             member _.WatchEarlyExit(onResult, _) = onResult
 
