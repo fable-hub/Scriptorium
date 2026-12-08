@@ -9,6 +9,7 @@
 
     <ItemGroup>
         <Compile Include="Diff.fs" />
+        <Compile Include="Printer.fs" />
         <Compile Include="Assertion.fs" />
     </ItemGroup>
 

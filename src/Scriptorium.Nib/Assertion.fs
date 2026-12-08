@@ -56,6 +56,14 @@ module Assertion =
                 Stopped = state.Stopped
             }
 
+        let private isShort (s: string) = s.Length <= 100 && not (s.Contains "\n")
+
+        let mismatch (relation: string) (expected: string) (actual: string) (diff: string) : string =
+            if isShort expected && isShort actual then
+                $"given {actual} should {relation} {expected}\n\nDiff:{diff}\n"
+            else
+                $"given value should {relation} the expected value\n\nDiff:{diff}\n"
+
     // ---------------------------------------------------------------------------
     // assertThat - runs the chain and throws on any failure
     // ---------------------------------------------------------------------------
@@ -208,8 +216,8 @@ module Assertion =
         assertion
             (fun a -> a = expected)
             (fun a ->
-                let diff = Diff.format (sprintf "%A" expected) (sprintf "%A" a)
-                $"given %A{a} should be equal to %A{expected}\n\nDiff:{diff}\n"
+                let expectedStr, actualStr = Printer.print expected a
+                mismatch "be equal to" expectedStr actualStr (Diff.format expectedStr actualStr)
             )
 
     /// Asserts the subject does not equal the expected value.
@@ -367,12 +375,9 @@ module Assertion =
                 loop xs prefix
             )
             (fun xs ->
-                let diff =
-                    Scriptorium.Nib.Diff.format
-                        (sprintf "%A" prefix)
-                        (sprintf "%A" (xs |> List.truncate prefix.Length))
-
-                $"given %A{xs} should start with %A{prefix}\n\nDiff:{diff}\n"
+                let diff = Printer.print prefix (xs |> List.truncate prefix.Length) ||> Diff.format
+                let prefixStr, actualStr = Printer.print prefix xs
+                mismatch "start with" prefixStr actualStr diff
             )
 
     /// Asserts the list has the same length as another list.
@@ -388,8 +393,8 @@ module Assertion =
         assertion
             (fun xs -> xs = expected)
             (fun xs ->
-                let diff = Scriptorium.Nib.Diff.format (sprintf "%A" expected) (sprintf "%A" xs)
-                $"given %A{xs} should be same as %A{expected}\n\nDiff:{diff}\n"
+                let expectedStr, actualStr = Printer.print expected xs
+                mismatch "be same as" expectedStr actualStr (Diff.format expectedStr actualStr)
             )
 
     /// Asserts the list contains the same elements in any order.
@@ -397,12 +402,9 @@ module Assertion =
         assertion
             (fun xs -> List.sort xs = List.sort expected)
             (fun xs ->
-                let diff =
-                    Scriptorium.Nib.Diff.format
-                        (sprintf "%A" (List.sort expected))
-                        (sprintf "%A" (List.sort xs))
-
-                $"given %A{xs} should have same elements as %A{expected}\n\nDiff:{diff}\n"
+                let diff = Printer.print (List.sort expected) (List.sort xs) ||> Diff.format
+                let expectedStr, actualStr = Printer.print expected xs
+                mismatch "have same elements as" expectedStr actualStr diff
             )
 
     // ---------------------------------------------------------------------------
