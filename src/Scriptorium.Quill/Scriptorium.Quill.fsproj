@@ -18,6 +18,12 @@
 
     <ItemGroup>
         <Compile Include="Types.fs" />
+        <Compile Include="Host/IHost.fs" />
+        <Compile Include="Host/DotNet.fs" />
+        <Compile Include="Host/JavaScript.fs" />
+        <Compile Include="Host/Python.fs" />
+        <Compile Include="Host/Beam.fs" />
+        <Compile Include="Host/Host.fs" />
         <Compile Include="Prelude.fs" />
         <Compile Include="Quill.fs" />
         <Compile Include="DSL.fs" />
