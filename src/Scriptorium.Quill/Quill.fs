@@ -4,8 +4,6 @@ open Scriptorium.Ink
 open Scriptorium.Parchment
 open Scriptorium.Parchment.Sinks
 open Scriptorium.Quill.Prelude
-open Fable.Core
-open Fable.Core.JsInterop
 
 module internal Advanced =
 
@@ -57,138 +55,6 @@ module internal Advanced =
 
         let display = $"%s{rel}:%d{lineNumber}"
         sprintf "\x1b]8;;%s\x1b\\%s\x1b]8;;\x1b\\" url display
-
-    // ---------------------------------------------------------------------------
-    // Timeout helper
-    // ---------------------------------------------------------------------------
-
-    /// Run `computation`, failing with a timeout message if it exceeds `ms`. The budget covers the
-    /// body only: `Async.StartChild(computation, ms)` counts from the moment the body is queued, so
-    /// on .NET a saturated thread pool fails a body that has not started yet - hence the timer armed
-    /// from inside the workflow that runs the body. JS keeps a hand-rolled `setTimeout` so the timer
-    /// can be cleared - a pending one holds the Node event loop open past the end of the run.
-
-    [<Emit("setTimeout($0, $1)")>]
-    let jsSetTimeout (callback: unit -> unit) (ms: int) : obj = jsNative
-
-    [<Emit("clearTimeout($0)")>]
-    let jsClearTimeout (id: obj) : unit = jsNative
-
-    let withTimeout (ms: int) (computation: Async<unit>) : Async<unit> =
-        if Compiler.isJavaScript || Compiler.isTypeScript then
-            Async.FromContinuations(fun (resolve, reject, _cancel) ->
-                let mutable settled = false
-                let mutable timerId: obj = null
-
-                let settle f =
-                    if not settled then
-                        settled <- true
-                        jsClearTimeout timerId
-                        f ()
-
-                // Set the timer before starting the computation so timerId is always
-                // assigned by the time settle() could be called from the async side.
-                timerId <-
-                    jsSetTimeout
-                        (fun () ->
-                            settle (fun () ->
-                                reject (System.TimeoutException($"Test timed out after {ms}ms"))
-                            )
-                        )
-                        ms
-
-                // Start the real computation.
-                Async.StartImmediate(
-                    async {
-                        try
-                            do! computation
-                            settle (fun () -> resolve ())
-                        with ex ->
-                            settle (fun () -> reject ex)
-                    }
-                )
-            )
-        elif Compiler.isDotnet then
-            Async.FromContinuations(fun (resolve, reject, _cancel) ->
-                let mutable settled = false
-
-                let settle f =
-                    if not settled then
-                        settled <- true
-                        f ()
-
-                Async.StartImmediate(
-                    async {
-                        // Armed here rather than around `computation` so the budget starts with
-                        // the body. Arming needs a thread of its own, which a saturated pool can
-                        // delay - erring towards a late timeout, never an early one.
-                        do!
-                            Async.StartChild(
-                                async {
-                                    do! Async.Sleep ms
-
-                                    settle (fun () ->
-                                        reject (
-                                            System.TimeoutException(
-                                                $"Test timed out after {ms}ms"
-                                            )
-                                        )
-                                    )
-                                }
-                            )
-                            |> Async.Ignore
-
-                        try
-                            do! computation
-                            settle (fun () -> resolve ())
-                        with ex ->
-                            settle (fun () -> reject ex)
-                    }
-                )
-            )
-        elif Compiler.isPython then
-            // Python drives its asyncs on one loop and BEAM on cheap processes, so neither starves
-            // the way the .NET thread pool does; both raise a message-less timeout, hence the
-            // relabelling. `Async.StartImmediate` is not an option on Python - it builds a detached
-            // trampoline whose continuations never reach the caller.
-            async {
-                let sw = UniversalStopwatch()
-
-                let timed =
-                    async {
-                        do! computation
-                        return sw.ElapsedMs()
-                    }
-
-                let! completedAt =
-                    async {
-                        try
-                            let! timeoutable = Async.StartChild(timed, ms)
-                            return! timeoutable
-                        with :? System.TimeoutException ->
-                            return raise (System.TimeoutException($"Test timed out after {ms}ms"))
-                    }
-
-                // Async.StartChild can return normally even when the budget was blown.
-                if completedAt >= ms then
-                    return raise (System.TimeoutException($"Test timed out after {ms}ms"))
-            }
-        else
-            async {
-                let sw = UniversalStopwatch()
-
-                try
-                    let! timeoutable = Async.StartChild(computation, ms)
-                    do! timeoutable
-                with :? System.TimeoutException ->
-                    return raise (System.TimeoutException($"Test timed out after {ms}ms"))
-
-                // Async.StartChild can return normally even when the budget was blown.
-                // A mutable object cannot cross into a BEAM child process, so the body cannot
-                // time itself and the budget is measured from here instead.
-                if sw.ElapsedMs() >= ms then
-                    return raise (System.TimeoutException($"Test timed out after {ms}ms"))
-            }
 
     let runSequentially (asyncs: Async<'a list> list) : Async<'a list> =
         async {
@@ -405,7 +271,7 @@ module internal Advanced =
 
                                     match effectiveConfig.TimeoutMs with
                                     | None -> ctx.Body(testCtx)
-                                    | Some ms -> withTimeout ms (ctx.Body(testCtx))
+                                    | Some ms -> Host.current.WithTimeout(ms, ctx.Body(testCtx))
                                 )
                     }
                 ]
@@ -460,26 +326,6 @@ module internal Advanced =
                         childJobs
 
         tests |> List.collect (jobsFor [] false globalConfig) |> runBounded maxParallel
-
-    /// Raw write without a trailing newline - used for the live dot progress line.
-    let writeRaw (s: string) : unit =
-#if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
-        emitJsStatement
-            s
-            "(typeof process !== 'undefined' && process.stdout) ? process.stdout.write($0) : console.log($0)"
-#endif
-#if FABLE_COMPILER_PYTHON
-        Fable.Core.PyInterop.emitPyStatement
-            s
-            "__import__('sys').stdout.write($0); __import__('sys').stdout.flush()"
-#endif
-#if FABLE_COMPILER_BEAM
-        // io:put_chars writes the binary without a trailing newline.
-        Fable.Core.BeamInterop.emitErlStatement s "io:put_chars($0)"
-#endif
-#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON || FABLE_COMPILER_BEAM)
-        System.Console.Write(s)
-#endif
 
     let isSlow (r: PassedResult) = r.Duration > r.SlowThresholdMs
 
@@ -550,35 +396,14 @@ module internal Advanced =
             []
         |> ignore
 
-    let universalRunTests (funcAsync: Async<int>) : int =
-#if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
-        // StartAsPromise returns Promise<int>. We can't block on JS, so we chain
-        // process.exit on the resolved value - the function return value is ignored.
-        let promise = Async.StartAsPromise funcAsync
-        emitJsStatement promise "$0.then(exitCode => process.exit(exitCode))"
-        0
-#endif
-
-#if FABLE_COMPILER_BEAM
-        // On the BEAM the run is synchronous; halt/1 exits the VM with the test exit code
-        // (the analog of process.exit), so `erl` returns non-zero when tests fail.
-        let exitCode = Async.RunSynchronously funcAsync
-        Fable.Core.BeamInterop.emitErlStatement exitCode "halt($0)"
-        exitCode
-#endif
-
-#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_BEAM)
-        Async.RunSynchronously funcAsync
-#endif
-
     let logger = Parchment.Create(Universal.console ())
 
     let printDot (result: TestResult) : unit =
         match result with
-        | TestResult.Passed r -> writeRaw (passedColor r "·")
-        | TestResult.Failed _ -> writeRaw (red "x")
-        | TestResult.Skipped _ -> writeRaw (dim "-")
-        | TestResult.Pending _ -> writeRaw (yellow "*")
+        | TestResult.Passed r -> Host.current.WriteRaw(passedColor r "·")
+        | TestResult.Failed _ -> Host.current.WriteRaw(red "x")
+        | TestResult.Skipped _ -> Host.current.WriteRaw(dim "-")
+        | TestResult.Pending _ -> Host.current.WriteRaw(yellow "*")
 
     let printRunReport (report: TestRunReport) : unit =
         logger.info ""
@@ -721,7 +546,7 @@ type Runner =
 
             logger.error ""
 
-            async { return 1 } |> universalRunTests
+            async { return 1 } |> Host.current.Run
         else
 
             let globalConfig = configurer TestConfig.Default
@@ -747,7 +572,7 @@ type Runner =
 
                 return exitCode
             }
-            |> universalRunTests
+            |> Host.current.Run
 
     static member runTestsWith
         (configurer: TestConfig -> TestConfig, reporters: Reporter list, test: TestCase)
