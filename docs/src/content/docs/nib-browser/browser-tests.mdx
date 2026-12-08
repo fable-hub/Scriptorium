@@ -100,16 +100,20 @@ open type Scriptorium.Nib.Browser.UserEvents
 
 promise {
     do! click (page.locator "button[type=submit]")
-    do! fill (page.locator "input[name=email]") "alice@example.com"
-    do! press (page.locator "input") "Enter"
+    do! rightClick (page.locator "#menu")
+    do! fill (page.locator "input[name=email]", "alice@example.com")
+    do! press (page.locator "input", "Enter")
     do! check (page.locator "input[type=checkbox]")
-    do! selectOption (page.locator "select") "option-value"
+    do! selectOption (page.locator "select", "option-value")
+    do! selectOption (page.locator "select[multiple]", [ "apple"; "cherry" ])
 }
 ```
 
 | Method | Description |
 |---|---|
-| `UserEvents.click(locator)` | Click the element |
+| `UserEvents.click(locator, ?options)` | Click the element |
+| `UserEvents.rightClick(locator)` | Right-click the element |
+| `UserEvents.doubleClick(locator, ?options)` | Double-click the element |
 | `UserEvents.focus(locator)` | Focus the element |
 | `UserEvents.blur(locator)` | Remove focus from the element |
 | `UserEvents.hover(locator)` | Hover over the element |
@@ -117,5 +121,6 @@ promise {
 | `UserEvents.uncheck(locator)` | Uncheck a checkbox or radio |
 | `UserEvents.fill(locator, value)` | Fill an input field |
 | `UserEvents.press(locator, key)` | Press a key combination |
-| `UserEvents.selectOption(locator, value)` | Select an option in a `<select>` |
+| `UserEvents.selectOption(locator, value, ?options)` | Select an option in a `<select>`, by value or label |
+| `UserEvents.selectOption(locator, values, ?options)` | Select several options in a `<select multiple>`, by value or label |
 | `UserEvents.highlight(locator)` | Highlight the element (debugging only) |

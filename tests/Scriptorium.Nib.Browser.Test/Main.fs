@@ -3,7 +3,7 @@ module Scriptorium.Nib.Browser.Test.Main
 open Scriptorium.Quill
 open Scriptorium.Nib.Assertion
 open Scriptorium.Nib.Browser
-open Glutinum.Playwright
+open Glutinum.PlaywrightCore
 
 open type Scriptorium.Nib.Browser.UserEvents
 open type Scriptorium.Nib.Browser.BrowserTest
@@ -235,7 +235,7 @@ let main _ =
                 )
 
                 testList (
-                    "Locator.and_",
+                    "Locator.and",
                     [
 
                         testPage (
@@ -253,7 +253,7 @@ let main _ =
                                             """
 
                                     let primaryDanger =
-                                        page.locator("button.primary").and_ (page.locator ".danger")
+                                        page.locator("button.primary").``and`` (page.locator ".danger")
 
                                     do!
                                         assertLocator
@@ -278,7 +278,7 @@ let main _ =
                                     let primaryAndSecondary =
                                         page
                                             .locator("button.primary")
-                                            .and_ (page.locator ".secondary")
+                                            .``and`` (page.locator ".secondary")
 
                                     let! count = primaryAndSecondary.count ()
 
@@ -328,9 +328,76 @@ let main _ =
                                     let input = page.locator "#name"
 
                                     do! focus input
-                                    do! input.blur (Locator.blur.options (500))
+                                    do! input.blur (Locator.Blur.Options.Create(timeout = 500.))
 
                                     do! assertLocator (page.locator "#status") (haveText "blurred")
+                                }
+                        )
+
+                    ]
+                )
+
+                testList (
+                    "UserEvents.rightClick / doubleClick",
+                    [
+
+                        let mouseHtml =
+                            """
+                            <html><body>
+                                <div id="target">Click me</div>
+                                <p id="status">idle</p>
+                                <script>
+                                    const target = document.getElementById('target');
+                                    const status = document.getElementById('status');
+                                    target.addEventListener('contextmenu', function(e) {
+                                        e.preventDefault();
+                                        status.textContent = 'contextmenu';
+                                    });
+                                    target.addEventListener('dblclick', function() {
+                                        status.textContent = 'dblclick';
+                                    });
+                                    target.addEventListener('click', function(e) {
+                                        status.textContent = e.shiftKey ? 'shift-click' : 'click';
+                                    });
+                                </script>
+                            </body></html>
+                            """
+
+                        testPage (
+                            "rightClick fires contextmenu",
+                            fun page ->
+                                promise {
+                                    do! page.setContent mouseHtml
+                                    do! rightClick (page.locator "#target")
+                                    do! assertLocator (page.locator "#status") (haveText "contextmenu")
+                                }
+                        )
+
+                        testPage (
+                            "doubleClick fires dblclick",
+                            fun page ->
+                                promise {
+                                    do! page.setContent mouseHtml
+                                    do! doubleClick (page.locator "#target")
+                                    do! assertLocator (page.locator "#status") (haveText "dblclick")
+                                }
+                        )
+
+                        testPage (
+                            "click forwards its options",
+                            fun page ->
+                                promise {
+                                    do! page.setContent mouseHtml
+
+                                    do!
+                                        click (
+                                            page.locator "#target",
+                                            Locator.Click.Options.Create(
+                                                modifiers = ResizeArray [ Locator.Click.Options.Modifiers.Shift ]
+                                            )
+                                        )
+
+                                    do! assertLocator (page.locator "#status") (haveText "shift-click")
                                 }
                         )
 
@@ -395,6 +462,78 @@ let main _ =
                                     do! page.setContent selectHtml
                                     do! selectOption (page.locator "#fruit", "banana")
                                     do! assertLocator (page.locator "#status") (haveText "banana")
+                                }
+                        )
+
+                        testPage (
+                            "selects several options in a multiple select",
+                            fun page ->
+                                promise {
+                                    do!
+                                        page.setContent
+                                            """
+                                            <html><body>
+                                                <select id="fruit" multiple>
+                                                    <option value="apple">Apple</option>
+                                                    <option value="banana">Banana</option>
+                                                    <option value="cherry">Cherry</option>
+                                                </select>
+                                                <p id="status">none</p>
+                                                <script>
+                                                    document.getElementById('fruit').addEventListener('change', function() {
+                                                        document.getElementById('status').textContent =
+                                                            Array.from(this.selectedOptions, o => o.value).join(',');
+                                                    });
+                                                </script>
+                                            </body></html>
+                                            """
+
+                                    do! selectOption (page.locator "#fruit", [ "apple"; "cherry" ])
+                                    do! assertLocator (page.locator "#status") (haveText "apple,cherry")
+                                }
+                        )
+
+                        testPage (
+                            "forwards its options with a single value",
+                            fun page ->
+                                promise {
+                                    do! page.setContent selectHtml
+                                    let mutable message = ""
+
+                                    try
+                                        do!
+                                            selectOption (
+                                                page.locator "#fruit",
+                                                "missing",
+                                                Locator.SelectOption.Options.Create(timeout = 100.)
+                                            )
+                                    with ex ->
+                                        message <- ex.Message
+
+                                    if not (message.Contains "Timeout 100ms exceeded") then
+                                        failwithf "Expected the 100ms timeout to be used, got %A" message
+                                }
+                        )
+
+                        testPage (
+                            "forwards its options with several values",
+                            fun page ->
+                                promise {
+                                    do! page.setContent selectHtml
+                                    let mutable message = ""
+
+                                    try
+                                        do!
+                                            selectOption (
+                                                page.locator "#fruit",
+                                                [ "missing" ],
+                                                Locator.SelectOption.Options.Create(timeout = 100.)
+                                            )
+                                    with ex ->
+                                        message <- ex.Message
+
+                                    if not (message.Contains "Timeout 100ms exceeded") then
+                                        failwithf "Expected the 100ms timeout to be used, got %A" message
                                 }
                         )
 

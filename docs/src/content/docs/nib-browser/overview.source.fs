@@ -10,7 +10,7 @@ description: Playwright-powered DOM assertions and test helpers for end-to-end t
 module NibDom.Overview
 
 // Dummy values so the file compiles without a real browser.
-let private page = Unchecked.defaultof<Glutinum.Playwright.Page>
+let private page = Unchecked.defaultof<Glutinum.PlaywrightCore.Page>
 
 (**
 
@@ -48,7 +48,7 @@ You can read `>>.` as `and`
 *)
 
 open Scriptorium.Nib.Browser
-open Glutinum.Playwright
+open Glutinum.PlaywrightCore
 
 let myAssertion: DomAssertion<Locator> =
     toBeVisible >>. containText "Submit"

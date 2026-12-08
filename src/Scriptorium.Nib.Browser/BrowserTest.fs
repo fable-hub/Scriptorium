@@ -5,7 +5,7 @@ open Fable.Core
 open Fable.Core.JS
 open Fable.Core.JsInterop
 open Scriptorium.Quill
-open Glutinum.Playwright
+open Glutinum.PlaywrightCore
 
 open type Glutinum.Playwright.Exports
 
