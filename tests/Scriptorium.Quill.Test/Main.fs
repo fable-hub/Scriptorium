@@ -30,6 +30,13 @@ let private runToResultsBounded (maxParallel: int) (tests: TestCase list) : Asyn
     let anyFocused = Advanced.hasFocused tests
     Advanced.execute anyFocused TestConfig.Default maxParallel ignore tests
 
+/// Blocks the thread for at least <c>ms</c>.
+let private spin (ms: int) =
+    let sw = Prelude.UniversalStopwatch()
+
+    while sw.ElapsedMs() < ms do
+        ()
+
 // ---------------------------------------------------------------------------
 // Running this file in another Node process, to observe how the process ends
 // ---------------------------------------------------------------------------
@@ -874,6 +881,33 @@ let main _ =
                 )
 
                 yield! processTests
+
+                testAsync (
+                    "blocking sync tests do not make async tests time out",
+                    skipIfPython >> skipIfBeam >> timeout 20_000,
+                    fun _ ->
+                        async {
+                            let! results =
+                                runToResults
+                                    [
+                                        for i in 1..100 do
+                                            test ($"sync {i}", fun _ -> spin 10)
+
+                                        for i in 1..8 do
+                                            testAsync (
+                                                $"async {i}",
+                                                timeout 500,
+                                                fun (_: TestContext) ->
+                                                    async {
+                                                        do! Async.Sleep 5
+                                                        do! Async.Sleep 5
+                                                    }
+                                            )
+                                    ]
+
+                            assertThat (failedCount results) (isEqualTo 0)
+                        }
+                )
 
                 // ------------------------------------------------------------------
                 // Test Configuration (skipIf, timeout, etc.)

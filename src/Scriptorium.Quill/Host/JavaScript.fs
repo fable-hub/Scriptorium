@@ -14,6 +14,9 @@ module internal JavaScriptHost =
     [<Emit("clearTimeout($0)")>]
     let clearTimeout (id: obj) : unit = jsNative
 
+    [<Emit("(globalThis.setImmediate ?? ((f) => setTimeout(f, 0)))($0)")>]
+    let setImmediate (callback: unit -> unit) : unit = jsNative
+
     [<Emit("console.error($0)")>]
     let logError (error: obj) : unit = jsNative
 
@@ -62,10 +65,68 @@ module internal JavaScriptHost =
             )
         )
 
+    // Node can only run timers and I/O when no test is holding the thread.
+    //
+    // Without turns, async test A times out: its timer cannot fire until every sync test is done.
+    //
+    //   tests   [A starts][ B ][ C ][ D ][ E ][ F ] ...
+    //   Node                                            [A's timer fires, too late]
+    //
+    // With turns, Node gets the thread back once tests have held it for `sliceMs`.
+    //
+    //   tests   [A starts][ B ][ C ]                           [ D ][ E ][ F ]        ...
+    //   Node                        [A's timer fires, A ends]                 [ idle ]
+    //           |---- sliceMs -----|                           |-- sliceMs --|
+    //
+    // Before each test:
+    //
+    //   slice over, or tests already waiting?
+    //     |-- no --> start the test
+    //     '-- yes -> waiting queue -> schedule -> Node's turn -> drain -> start the test
+    //                                    ^                         |
+    //                                    '-- tests still waiting --'
+    let inline createWaitForTurn () : Async<unit> =
+        // How long tests can hold the thread before Node gets it back.
+        let sliceMs = 5.
+        // Each function starts one test.
+        let waiting = System.Collections.Generic.Queue<unit -> unit>()
+        let sliceStart = ref (now ())
+        let isScheduled = ref false
+
+        let isSliceOver () = now () - sliceStart.Value >= sliceMs
+
+        let rec schedule () =
+            if waiting.Count > 0 && not isScheduled.Value then
+                isScheduled.Value <- true
+                // Node runs the timers and I/O that are ready before calling `drain`.
+                setImmediate drain
+
+        and drain () =
+            isScheduled.Value <- false
+            sliceStart.Value <- now ()
+
+            while waiting.Count > 0 && not (isSliceOver ()) do
+                let startTest = waiting.Dequeue()
+                startTest ()
+
+            schedule ()
+
+        // Runs before each test. Calling `resolve` starts the test.
+        Async.FromContinuations(fun (resolve, _, _) ->
+            // Tests already waiting go first.
+            if waiting.Count = 0 && not (isSliceOver ()) then
+                resolve ()
+            else
+                // Keep `resolve` for `drain` to call after Node's turn.
+                waiting.Enqueue resolve
+                schedule ()
+        )
+
     // Must be inline, or Fable also compiles it for the other targets.
     let inline create () : IHost =
         let pendingRuns = ref 0
         let worstExitCode = ref 0
+        let waitForTurn = createWaitForTurn ()
 
         { new IHost with
             // TypeScript compiles to and runs on the JavaScript runtime, so it reports as JavaScript.
@@ -100,6 +161,7 @@ module internal JavaScriptHost =
                 | "" -> None
                 | value -> Some value
 
+            member _.WaitForTurn = Some waitForTurn
             member _.WithTimeout(ms, computation) = withTimeout ms computation
 
             member _.WatchEarlyExit(onResult, onEarlyExit) =

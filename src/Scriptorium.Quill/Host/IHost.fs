@@ -16,6 +16,9 @@ type internal IHost =
     abstract ExceptionTypeName: ex: exn -> string option
     /// The stack trace of an exception, or <c>None</c> when the target records none.
     abstract ExceptionStackTrace: ex: exn -> string option
+    /// Awaited before each test, on targets where the tests already running need it to make
+    /// progress on their timers and I/O.
+    abstract WaitForTurn: Async<unit> option
     /// Run <c>computation</c>, failing with a timeout message if it exceeds <c>ms</c>. The budget
     /// covers the body only.
     abstract WithTimeout: ms: int * computation: Async<unit> -> Async<unit>
