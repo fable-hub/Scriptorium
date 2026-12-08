@@ -13,7 +13,9 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageVersion>
     <PackageVersion Include="Fable.Promise" Version="3.2.0" />
-    <PackageVersion Include="FSharp.Core" Version="11.0.101" />
+    <PackageVersion Include="FSharp.Core" Version="10.0.101" />
+    <!-- Glutinum.Playwright requires FSharp.Core 11 -->
+    <PackageVersion Update="FSharp.Core" Version="11.0.101" Condition="$(MSBuildProjectName.Contains('Nib.Browser')) Or '$(MSBuildProjectName)' == 'Scriptorium.Ink.Docs'" />
     <PackageVersion Include="Glutinum.Playwright" Version="0.5.0" />
     <PackageVersion Include="Hedgehog" Version="2.0.4" />
   </ItemGroup>
