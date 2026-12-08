@@ -510,6 +510,46 @@ module internal Advanced =
         for reporter in reporters do
             reporter.OnResult result
 
+    let printEarlyExit (tests: TestCase list) (results: TestResult list) : unit =
+        let finished =
+            results
+            |> List.map (
+                function
+                | TestResult.Passed r -> r.Path
+                | TestResult.Failed r -> r.Path
+                | TestResult.Skipped r -> r.Path
+                | TestResult.Pending r -> r.Path
+            )
+            |> List.map (List.rev >> String.concat " > ")
+            |> Set.ofList
+
+        let unfinished =
+            collectPaths tests
+            |> List.map (String.concat " > ")
+            |> List.filter (finished.Contains >> not)
+
+        if not unfinished.IsEmpty then
+            logger.error ""
+            logger.error ""
+
+            results
+            |> List.filter _.IsFailed
+            |> printResults logger
+
+            logger.error ""
+
+            logger.error (
+                red "The run ended early: a test is waiting for something that never completes."
+            )
+
+            logger.error "Tests that did not finish:"
+
+            for path in unfinished |> List.truncate 10 do
+                logger.error $"  {path}"
+
+            if unfinished.Length > 10 then
+                logger.error $"  ... and {unfinished.Length - 10} more"
+
     let notifyRunComplete (reporters: Reporter list) (report: TestRunReport) : unit =
         for reporter in reporters do
             reporter.OnRunComplete report
@@ -554,9 +594,11 @@ type Runner =
             let sw = UniversalStopwatch()
             let now = System.DateTime.Now
 
+            let onResult =
+                Host.current.WatchEarlyExit(notifyResult reporters, printEarlyExit tests)
+
             async {
-                let! results =
-                    execute anyFocused globalConfig processorCount (notifyResult reporters) tests
+                let! results = execute anyFocused globalConfig processorCount onResult tests
 
                 let report = buildReport anyFocused now (sw.ElapsedMs()) results
                 notifyRunComplete reporters report
