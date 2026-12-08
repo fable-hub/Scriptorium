@@ -232,6 +232,21 @@ let main _ =
                         )
 
                         test (
+                            "throws runs the thunk once",
+                            fun _ ->
+                                let calls = ref 0
+
+                                assertThat
+                                    (fun _ ->
+                                        calls.Value <- calls.Value + 1
+                                        failwith "boom"
+                                    )
+                                    throws
+
+                                assertThat calls.Value (isEqualTo 1)
+                        )
+
+                        test (
                             "throws fails when thunk does not throw",
                             fun _ ->
                                 assertThat
