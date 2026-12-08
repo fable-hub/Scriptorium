@@ -56,6 +56,15 @@ module internal Advanced =
         let display = $"%s{rel}:%d{lineNumber}"
         sprintf "\x1b]8;;%s\x1b\\%s\x1b]8;;\x1b\\" url display
 
+    let waitForTurn (job: Async<'a>) : Async<'a> =
+        match Host.current.WaitForTurn with
+        | Some turn ->
+            async {
+                do! turn
+                return! job
+            }
+        | None -> job
+
     let runSequentially (asyncs: Async<'a list> list) : Async<'a list> =
         async {
             let results = ResizeArray()
@@ -253,6 +262,7 @@ module internal Advanced =
                                     }
                                 )
                     }
+                    |> waitForTurn
                 ]
 
             | TestCase.AsyncTest ctx ->
@@ -274,6 +284,7 @@ module internal Advanced =
                                     | Some ms -> Host.current.WithTimeout(ms, ctx.Body(testCtx))
                                 )
                     }
+                    |> waitForTurn
                 ]
 
             | TestCase.TestList ctx ->

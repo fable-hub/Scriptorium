@@ -49,6 +49,7 @@ module internal BeamHost =
             // The BEAM keeps the stacktrace on the catch clause, not on the exception term, so by the
             // time Fable hands the value to an F# `with` binding it is already gone.
             member _.ExceptionStackTrace(_) = None
+            member _.WaitForTurn = None
             member _.WithTimeout(ms, computation) = withTimeout ms computation
             member _.WatchEarlyExit(onResult, _) = onResult
 

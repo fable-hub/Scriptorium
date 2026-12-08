@@ -74,6 +74,7 @@ module internal PythonHost =
                 | "" -> None
                 | value -> Some value
 
+            member _.WaitForTurn = None
             member _.WithTimeout(ms, computation) = withTimeout ms computation
             member _.WatchEarlyExit(onResult, _) = onResult
             member _.Run(run) = Async.RunSynchronously run
