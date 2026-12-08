@@ -1,5 +1,7 @@
 module MainTests
 
+open Fable.Core
+open Fable.Core.JsInterop
 open Scriptorium.Quill
 open Scriptorium.Nib.Assertion
 
@@ -27,6 +29,95 @@ let private now = System.DateTime.Now
 let private runToResultsBounded (maxParallel: int) (tests: TestCase list) : Async<TestResult list> =
     let anyFocused = Advanced.hasFocused tests
     Advanced.execute anyFocused TestConfig.Default maxParallel ignore tests
+
+// ---------------------------------------------------------------------------
+// Running this file in another Node process, to observe how the process ends
+// ---------------------------------------------------------------------------
+
+let inline private runFixture (name: string) : Async<int * string> =
+    Async.FromContinuations(fun (resolve, _, _) ->
+        let execFile: obj = import "execFile" "node:child_process"
+        let onExit (code: int) (stderr: string) = resolve (code, stderr)
+
+        emitJsStatement
+            (execFile, name, System.Func<_, _, _>(onExit))
+            "$0(process.execPath, [...process.execArgv, process.argv[1]], { timeout: 20000, env: { ...process.env, QUILL_FIXTURE: $1 } }, (error, _, stderr) => $2(error ? error.code : 0, stderr))"
+    )
+
+let private fixtures =
+    Map.ofList
+        [
+            "never-completes",
+            fun () ->
+                runTests
+                    [
+                        testAsync ("never", noTimeout, Async.FromContinuations(fun _ -> ()))
+                        test ("fails", fun _ -> failwith "lost failure")
+                    ]
+
+            "two-runs",
+            fun () ->
+                let first = runTests [ test ("passes", fun _ -> ()) ]
+
+                let second =
+                    runTests
+                        [
+                            testAsync (
+                                "fails later",
+                                async {
+                                    do! Async.Sleep 50
+                                    failwith "boom"
+                                }
+                            )
+                        ]
+
+                first + second
+
+            "passes", fun () -> runTests [ test ("passes", fun _ -> ()) ]
+        ]
+
+let private processTests =
+    if Compiler.isJavaScript || Compiler.isTypeScript then
+        [
+            testList (
+                "Node process",
+                [
+                    testAsync (
+                        "exits with 0 when every test passes",
+                        timeout 20_000,
+                        async {
+                            let! code, _ = runFixture "passes"
+                            assertThat code (isEqualTo 0)
+                        }
+                    )
+
+                    testAsync (
+                        "fails and names the test when one never completes",
+                        timeout 20_000,
+                        async {
+                            let! code, stderr = runFixture "never-completes"
+
+                            assertThat code (isEqualTo 1)
+
+                            assertThat
+                                stderr
+                                (satisfy (fun s -> s.Contains "lost failure" && s.Contains "  never"))
+                        }
+                    )
+
+                    testAsync (
+                        "fails when only the last of several runs fails",
+                        timeout 20_000,
+                        async {
+                            let! code, _ = runFixture "two-runs"
+                            assertThat code (isEqualTo 1)
+                        }
+                    )
+                ]
+            )
+        ]
+    else
+        []
 
 // ---------------------------------------------------------------------------
 // Assertion helpers on TestResult
@@ -782,6 +873,8 @@ let main _ =
                     ]
                 )
 
+                yield! processTests
+
                 // ------------------------------------------------------------------
                 // Test Configuration (skipIf, timeout, etc.)
                 // ------------------------------------------------------------------
@@ -1260,4 +1353,11 @@ let main _ =
             ]
         )
 
-    runTests tests
+    let fixture =
+        System.Environment.GetEnvironmentVariable "QUILL_FIXTURE"
+        |> Option.ofObj
+        |> Option.bind (fun name -> Map.tryFind name fixtures)
+
+    match fixture with
+    | Some fixture -> fixture ()
+    | None -> runTests tests

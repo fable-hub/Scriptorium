@@ -19,5 +19,10 @@ type internal IHost =
     /// Run <c>computation</c>, failing with a timeout message if it exceeds <c>ms</c>. The budget
     /// covers the body only.
     abstract WithTimeout: ms: int * computation: Async<unit> -> Async<unit>
+    /// Wrap <c>onResult</c> so that <c>onEarlyExit</c> gets the results received so far if the
+    /// process ends before the run does.
+    abstract WatchEarlyExit:
+        onResult: (TestResult -> unit) * onEarlyExit: (TestResult list -> unit) ->
+            (TestResult -> unit)
     /// Run the tests and end the process with their exit code where the target needs it.
     abstract Run: run: Async<int> -> int

@@ -50,6 +50,7 @@ module internal BeamHost =
             // time Fable hands the value to an F# `with` binding it is already gone.
             member _.ExceptionStackTrace(_) = None
             member _.WithTimeout(ms, computation) = withTimeout ms computation
+            member _.WatchEarlyExit(onResult, _) = onResult
 
             // On the BEAM the run is synchronous; halt/1 exits the VM with the test exit code
             // (the analog of process.exit), so `erl` returns non-zero when tests fail.
