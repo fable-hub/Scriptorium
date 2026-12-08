@@ -3,6 +3,8 @@ module Scriptorium.Nib.Test.Main
 open Scriptorium.Nib.Assertion
 open type Scriptorium.Quill.Test
 open type Scriptorium.Quill.Runner
+open Scriptorium.Quill.Configurers
+open Fable.Core
 
 // ---------------------------------------------------------------------------
 // Sample types
@@ -960,6 +962,150 @@ let main _ =
                                      >> satisfy (fun m ->
                                          not (m.Contains "49") && not (m.Contains "50")
                                      ))
+                        )
+
+                        test (
+                            // Fable's %A cuts long lists on BEAM.
+                            "diff of long lists starts near the difference",
+                            skipIfBeam,
+                            fun _ ->
+                                assertThat
+                                    (fun _ ->
+                                        assertThat
+                                            (List.init 200 id)
+                                            (isEqualTo (List.init 199 id @ [ -1 ]))
+                                    )
+                                    (throws
+                                     >> focus _.Message
+                                     >> satisfy (fun m ->
+                                         m.Contains "198"
+                                         && m.Contains "..."
+                                         && not (m.Contains "100")
+                                     ))
+                        )
+
+                        test (
+                            "diff of long lines starts near the difference",
+                            fun _ ->
+                                let line middle =
+                                    String.replicate 300 "a" + middle + String.replicate 300 "b"
+
+                                assertThat
+                                    (fun _ -> assertThat (line "X") (isEqualTo (line "Y")))
+                                    (throws
+                                     >> focus _.Message
+                                     >> satisfy (fun m ->
+                                         m.Contains "X" && m.Contains "Y" && m.Length < 400
+                                     ))
+                        )
+
+                        test (
+                            "diff of long texts starts near the difference",
+                            fun _ ->
+                                let lines = List.init 100 (fun i -> $"line {i + 1}")
+
+                                let text = lines |> String.concat "\n"
+
+                                let otherText =
+                                    lines |> List.updateAt 59 "other" |> String.concat "\n"
+
+                                assertThat
+                                    (fun _ -> assertThat text (isEqualTo otherText))
+                                    (throws
+                                     >> focus _.Message
+                                     >> satisfy (fun m ->
+                                         m.Contains "line 57"
+                                         && m.Contains "line 63"
+                                         && not (m.Contains "line 56")
+                                         && not (m.Contains "line 64")
+                                     ))
+                        )
+
+                        test (
+                            // The other targets print records with Fable's own %A.
+                            "diff of a list of records has one record per line",
+                            skipIf (not Compiler.isDotnet),
+                            fun _ ->
+                                let users =
+                                    List.init
+                                        5
+                                        (fun i ->
+                                            {|
+                                                Id = i
+                                                Name = "ann"
+                                            |}
+                                        )
+
+                                let otherUsers =
+                                    users
+                                    |> List.updateAt
+                                        2
+                                        {|
+                                            Id = 2
+                                            Name = "bob"
+                                        |}
+
+                                assertThat
+                                    (fun _ -> assertThat users (isEqualTo otherUsers))
+                                    (throws
+                                     >> focus _.Message
+                                     >> satisfy (fun m ->
+                                         m.Contains "{ Id = 1; Name = \"ann\" }"
+                                         && m.Contains "{ Id = 3; Name = \"ann\" }"
+                                     ))
+                        )
+
+                        test (
+                            // The other targets print unions with Fable's own %A.
+                            "diff prints union cases like F# code",
+                            skipIf (not Compiler.isDotnet),
+                            fun _ ->
+                                let value last =
+                                    [
+                                        yield! List.replicate 150 (Ok(Some 0))
+                                        Ok None
+                                        Error(
+                                            "a",
+                                            {|
+                                                Id = 1
+                                            |}
+                                        )
+                                        Ok(Some last)
+                                    ],
+                                    [
+                                        Some 1
+                                        None
+                                    ]
+
+                                assertThat
+                                    (fun _ -> assertThat (value 1) (isEqualTo (value 2)))
+                                    (throws
+                                     >> focus _.Message
+                                     >> satisfy (fun m ->
+                                         m.Contains "Ok None"
+                                         && m.Contains "Error (\"a\", { Id = 1 })"
+                                         && m.Contains "[Some 1; None]"
+                                     ))
+                        )
+
+                        test (
+                            "diff shows line ending differences",
+                            fun _ ->
+                                assertThat
+                                    (fun _ -> assertThat ("a\r\nb") (isEqualTo ("a\nb")))
+                                    (throws
+                                     >> focus _.Message
+                                     >> satisfy (fun m -> m.Contains "\\r"))
+                        )
+
+                        test (
+                            "diff shows small float differences",
+                            fun _ ->
+                                assertThat
+                                    (fun _ -> assertThat (1.0000000001) (isEqualTo (1.0)))
+                                    (throws
+                                     >> focus _.Message
+                                     >> satisfy (fun m -> m.Contains "1.0000000001"))
                         )
 
                         // Same path, above the ASCII range: the char must widen correctly.
