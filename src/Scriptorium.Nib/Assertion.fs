@@ -280,25 +280,18 @@ module Assertion =
     /// <remarks>Aborts the chain if no exception is raised (via <c>forceError</c>).</remarks>
     /// <returns>An <c>Assertion&lt;unit -&gt; unit, exn&gt;</c> that shifts the subject to the caught exception.</returns>
     let throws: Assertion<unit -> unit, exn> =
-        let check: Assertion<unit -> unit> =
-            assertion
-                (fun f ->
-                    try
-                        f ()
-                        false
-                    with _ ->
-                        true
-                )
-                (fun _ -> "given thunk should have thrown but did not")
-
-        forceError check
-        >> focus (fun f ->
+        let tryCatch (f: unit -> unit) : exn option =
             try
                 f ()
-                Unchecked.defaultof<exn>
+                None
             with ex ->
-                ex
+                Some ex
+
+        focus tryCatch
+        >> forceError (
+            assertion _.IsSome (fun _ -> "given thunk should have thrown but did not")
         )
+        >> focus _.Value
 
     /// <summary>Asserts the thunk throws an exception whose message equals <c>expected</c>.</summary>
     /// <remarks>Aborts the chain if no exception is raised (via <c>forceError</c>).
