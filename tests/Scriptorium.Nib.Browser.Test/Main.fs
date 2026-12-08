@@ -488,8 +488,52 @@ let main _ =
                                             </body></html>
                                             """
 
-                                    do! selectOption (page.locator "#fruit", "apple", "cherry")
+                                    do! selectOption (page.locator "#fruit", [ "apple"; "cherry" ])
                                     do! assertLocator (page.locator "#status") (haveText "apple,cherry")
+                                }
+                        )
+
+                        testPage (
+                            "forwards its options with a single value",
+                            fun page ->
+                                promise {
+                                    do! page.setContent selectHtml
+                                    let mutable message = ""
+
+                                    try
+                                        do!
+                                            selectOption (
+                                                page.locator "#fruit",
+                                                "missing",
+                                                Locator.SelectOption.Options.Create(timeout = 100.)
+                                            )
+                                    with ex ->
+                                        message <- ex.Message
+
+                                    if not (message.Contains "Timeout 100ms exceeded") then
+                                        failwithf "Expected the 100ms timeout to be used, got %A" message
+                                }
+                        )
+
+                        testPage (
+                            "forwards its options with several values",
+                            fun page ->
+                                promise {
+                                    do! page.setContent selectHtml
+                                    let mutable message = ""
+
+                                    try
+                                        do!
+                                            selectOption (
+                                                page.locator "#fruit",
+                                                [ "missing" ],
+                                                Locator.SelectOption.Options.Create(timeout = 100.)
+                                            )
+                                    with ex ->
+                                        message <- ex.Message
+
+                                    if not (message.Contains "Timeout 100ms exceeded") then
+                                        failwithf "Expected the 100ms timeout to be used, got %A" message
                                 }
                         )
 

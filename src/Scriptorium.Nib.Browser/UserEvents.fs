@@ -1,6 +1,5 @@
 namespace Scriptorium.Nib.Browser
 
-open System
 open Fable.Core.JS
 open Glutinum.PlaywrightCore
 
@@ -33,9 +32,22 @@ type UserEvents =
     /// Ensure that checkbox or radio element is unchecked.
     static member uncheck(locator: Locator, ?options) = locator.uncheck (?options = options)
 
-    /// Selects option or options in <c><select></c>, matched by value or label.
-    static member selectOption(locator: Locator, [<ParamArray>] values: string[]) : Promise<unit> =
-        promise { let! _ = locator.selectOption (Some(ResizeArray values)) in () }
+    /// Selects an option in <c><select></c>, matched by value or label.
+    static member selectOption
+        (locator: Locator, value: string, ?options: Locator.SelectOption.Options)
+        : Promise<unit>
+        =
+        UserEvents.selectOption (locator, [ value ], ?options = options)
+
+    /// Selects several options in <c><select multiple></c>, matched by value or label.
+    static member selectOption
+        (locator: Locator, values: string seq, ?options: Locator.SelectOption.Options)
+        : Promise<unit>
+        =
+        promise {
+            let! _ = locator.selectOption (Some(ResizeArray values), ?options = options)
+            ()
+        }
 
     /// Focuses the matching element and presses a combination of the keys.
     static member press(locator: Locator, key: string, ?options) =

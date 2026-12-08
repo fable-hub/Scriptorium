@@ -105,7 +105,7 @@ promise {
     do! press (page.locator "input", "Enter")
     do! check (page.locator "input[type=checkbox]")
     do! selectOption (page.locator "select", "option-value")
-    do! selectOption (page.locator "select[multiple]", "apple", "cherry")
+    do! selectOption (page.locator "select[multiple]", [ "apple"; "cherry" ])
 }
 ```
 
@@ -121,5 +121,6 @@ promise {
 | `UserEvents.uncheck(locator)` | Uncheck a checkbox or radio |
 | `UserEvents.fill(locator, value)` | Fill an input field |
 | `UserEvents.press(locator, key)` | Press a key combination |
-| `UserEvents.selectOption(locator, values)` | Select one or more options in a `<select>`, by value or label |
+| `UserEvents.selectOption(locator, value, ?options)` | Select an option in a `<select>`, by value or label |
+| `UserEvents.selectOption(locator, values, ?options)` | Select several options in a `<select multiple>`, by value or label |
 | `UserEvents.highlight(locator)` | Highlight the element (debugging only) |
