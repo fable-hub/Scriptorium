@@ -49,7 +49,7 @@
       "scriptorium.hedgehog": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )",
           "Hedgehog": "[2.0.4, )",
           "Scriptorium.Quill": "[1.0.0, )"
@@ -58,14 +58,14 @@
       "scriptorium.ink": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )"
         }
       },
       "scriptorium.nib": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Scriptorium.Ink": "[1.0.0, )"
         }
       },
@@ -83,7 +83,7 @@
       "scriptorium.nib.snapshot": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )",
           "Scriptorium.Nib": "[1.0.0, )",
           "Scriptorium.Quill": "[1.0.0, )"
@@ -92,7 +92,7 @@
       "scriptorium.parchment": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )",
           "Scriptorium.Ink": "[1.0.0, )"
         }
@@ -100,7 +100,7 @@
       "scriptorium.quill": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )",
           "Scriptorium.Ink": "[1.0.0, )",
           "Scriptorium.Nib": "[1.0.0, )",

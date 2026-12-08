@@ -4,28 +4,28 @@
     "net10.0": {
       "FSharp.Core": {
         "type": "Direct",
-        "requested": "[11.0.101, )",
-        "resolved": "11.0.101",
-        "contentHash": "XL1wfb0gujXAtnJfO7rYfxKgwufCiT8aOKqGoqKB83oxRAZ9+yiNWXinHO4x9StYuunTl/AH8eERc0hv7UXJVQ=="
+        "requested": "[10.0.101, )",
+        "resolved": "10.0.101",
+        "contentHash": "mrS3J7cLtvXM3u3CmiaFq8oyBdlevzZY1VAAAbFk1gUDQtDEjUOybN5XpQglx5wAgJ0wLdDl6OSSfS7ZDFNcpA=="
       },
       "scriptorium.ink": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )"
         }
       },
       "scriptorium.nib": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Scriptorium.Ink": "[1.0.0, )"
         }
       },
       "scriptorium.nib.snapshot": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )",
           "Scriptorium.Nib": "[1.0.0, )",
           "Scriptorium.Quill": "[1.0.0, )"
@@ -34,7 +34,7 @@
       "scriptorium.parchment": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )",
           "Scriptorium.Ink": "[1.0.0, )"
         }
@@ -42,7 +42,7 @@
       "scriptorium.quill": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.0.101, )",
           "Fable.Core": "[5.4.0, )",
           "Scriptorium.Ink": "[1.0.0, )",
           "Scriptorium.Nib": "[1.0.0, )",
