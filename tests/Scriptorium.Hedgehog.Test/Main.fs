@@ -3,6 +3,7 @@ module Scriptorium.Hedgehog.Test.Main
 open Hedgehog
 open Hedgehog.FSharp
 open Scriptorium.Nib.Assertion
+open Scriptorium.Quill.Configurers
 open Scriptorium.Hedgehog
 open type Scriptorium.Quill.Test
 open type Scriptorium.Quill.Runner
@@ -119,6 +120,7 @@ let tests =
 
             testList (
                 "Derive (reflection-based auto-gen)",
+                timeout 30_000,
                 [
                     Test.testProperty (
                         "derives records with primitives and collections",
