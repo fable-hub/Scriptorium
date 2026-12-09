@@ -1,5 +1,5 @@
 ---
-last_commit_released: f3c7a7b176b670d79cd5d0cd4ec39352fde028ec
+last_commit_released: 0f756b0686e17a5890f4e5af4fbb07cad945cfda
 ---
 
 # Changelog
@@ -11,6 +11,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 This changelog is generated using [EasyBuild.ShipIt](https://github.com/easybuild-org/EasyBuild.ShipIt).
 
 ⚠ Only edit the front matter metadata at the top of this file. All other changes will be overwritten when a new release is created.
+
+## 1.0.1 - 2026-12-09
+
+### 🐞 Bug Fixes
+
+* Lower the FSharp.Core requirement to 10.0.101 (#30) ([5defa65](https://github.com/fable-hub/Scriptorium/commit/5defa65a880c146d69d7e4c91580f94ca8429b35))
+
+<strong><small>[View changes on Github](https://github.com/fable-hub/Scriptorium/compare/f3c7a7b176b670d79cd5d0cd4ec39352fde028ec..0f756b0686e17a5890f4e5af4fbb07cad945cfda)</small></strong>
 
 ## 1.0.0 - 2026-12-08
 
