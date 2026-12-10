@@ -52,3 +52,24 @@ module Universal =
             | Severity.Info
             | Severity.Verbose
             | Severity.Silly -> stdout msg
+
+    let colorAwareConsole () : Sink =
+        fun severity msg ->
+            let stream =
+                match severity with
+                | Severity.Error
+                | Severity.Warning -> Scriptorium.Ink.StandardStream.Error
+                | Severity.Debug
+                | Severity.Info
+                | Severity.Verbose
+                | Severity.Silly -> Scriptorium.Ink.StandardStream.Output
+
+            let text =
+                if Scriptorium.Ink.supportsColor stream then
+                    msg
+                else
+                    Scriptorium.Ink.stripStyles msg
+
+            match stream with
+            | Scriptorium.Ink.StandardStream.Error -> stderr text
+            | Scriptorium.Ink.StandardStream.Output -> stdout text
