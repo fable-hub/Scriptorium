@@ -63,9 +63,11 @@ There are foreground colours (`red`, `green`, `blue`, …), background colours (
 - `TERM` is `dumb`
 - the stream is not a terminal, for example when it is redirected to a file or a pipe
 
+If `FORCE_COLOR` is set to a value other than `0`, `supportsColor` returns `true`, except when `NO_COLOR` is set. Set `FORCE_COLOR=1` to keep colours in CI logs.
+
 On BEAM, standard error is reported as a terminal when standard output is one.
 
-`stripStyles` removes the colours and styles from a string.
+`stripStyles` removes the colours, styles and links from a string.
 
 Use them together to write to a stream that may be redirected:
 

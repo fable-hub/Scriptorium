@@ -286,6 +286,24 @@ let private stripping =
                 fun _ -> assertThat (stripStyles "a\x1bb") (isEqualTo "a\x1bb")
             )
             test (
+                "removes a link ended by ST",
+                fun _ ->
+                    assertThat
+                        (stripStyles "see \x1b]8;;file:///tmp/a.fs\x1b\\a.fs\x1b]8;;\x1b\\ here")
+                        (isEqualTo "see a.fs here")
+            )
+            test (
+                "removes a link ended by BEL",
+                fun _ ->
+                    assertThat
+                        (stripStyles "see \x1b]8;;https://example.com\x07site\x1b]8;;\x07 here")
+                        (isEqualTo "see site here")
+            )
+            test (
+                "removes a link that is not closed",
+                fun _ -> assertThat (stripStyles "text\x1b]8;;https://example.com") (isEqualTo "text")
+            )
+            test (
                 "removes a sequence that is not closed",
                 fun _ -> assertThat (stripStyles "text\x1b[31") (isEqualTo "text")
             )
