@@ -42,3 +42,5 @@ jobs:
 
       - name: Run tests
         run: ./build.sh test
+        env:
+          FORCE_COLOR: "1"
