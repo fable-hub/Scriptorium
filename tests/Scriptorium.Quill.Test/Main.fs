@@ -1004,6 +1004,24 @@ let main _ =
                         )
 
                         testAsync (
+                            "an async failure under a timeout keeps its message",
+                            fun _ ->
+                                async {
+                                    let! results =
+                                        runToResults
+                                            [
+                                                testAsync (
+                                                    "fails fast",
+                                                    timeout 1_000,
+                                                    fun _ -> async { failwith "boom" }
+                                                )
+                                            ]
+
+                                    assertThat (messageOf results[0]) (isEqualTo "boom")
+                                }
+                        )
+
+                        testAsync (
                             "timeout causes sync test to fail when exceeded",
                             fun _ ->
                                 async {
