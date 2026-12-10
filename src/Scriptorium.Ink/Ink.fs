@@ -29,6 +29,91 @@ let private colorsEnabled: bool =
     System.Environment.GetEnvironmentVariable("NO_COLOR") |> isNull
 #endif
 
+[<RequireQualifiedAccess>]
+type StandardStream =
+    | Output
+    | Error
+
+let private isDumbTerminal () : bool =
+#if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
+    emitJsExpr () "typeof process !== 'undefined' && process.env['TERM'] === 'dumb'"
+#endif
+
+#if FABLE_COMPILER_PYTHON
+    Fable.Core.PyInterop.emitPyExpr () "__import__('os').environ.get('TERM') == 'dumb'"
+#endif
+
+#if FABLE_COMPILER_BEAM
+    Fable.Core.BeamInterop.emitErlExpr () "os:getenv(\"TERM\") =:= \"dumb\""
+#endif
+
+#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON || FABLE_COMPILER_BEAM)
+    System.Environment.GetEnvironmentVariable("TERM") = "dumb"
+#endif
+
+let private isTerminal (stream: StandardStream) : bool =
+#if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
+    match stream with
+    | StandardStream.Output ->
+        emitJsExpr
+            ()
+            "typeof process !== 'undefined' && process.stdout != null && process.stdout.isTTY === true"
+    | StandardStream.Error ->
+        emitJsExpr
+            ()
+            "typeof process !== 'undefined' && process.stderr != null && process.stderr.isTTY === true"
+#endif
+
+#if FABLE_COMPILER_PYTHON
+    match stream with
+    | StandardStream.Output ->
+        Fable.Core.PyInterop.emitPyExpr
+            ()
+            "__import__('sys').stdout is not None and __import__('sys').stdout.isatty()"
+    | StandardStream.Error ->
+        Fable.Core.PyInterop.emitPyExpr
+            ()
+            "__import__('sys').stderr is not None and __import__('sys').stderr.isatty()"
+#endif
+
+#if FABLE_COMPILER_BEAM
+    // With -noshell, Erlang reports standard_error as never being a terminal, so both streams use standard_io.
+    ignore stream
+
+    Fable.Core.BeamInterop.emitErlExpr
+        ()
+        "proplists:get_value(terminal, io:getopts(standard_io)) =:= true"
+#endif
+
+#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON || FABLE_COMPILER_BEAM)
+    match stream with
+    | StandardStream.Output -> not System.Console.IsOutputRedirected
+    | StandardStream.Error -> not System.Console.IsErrorRedirected
+#endif
+
+let supportsColor (stream: StandardStream) : bool =
+    colorsEnabled && not (isDumbTerminal ()) && isTerminal stream
+
+let stripStyles (text: string) : string =
+    let rec sequenceEnd (position: int) =
+        if position >= text.Length then
+            text.Length
+        elif text.[position] >= '@' && text.[position] <= '~' then
+            position + 1
+        else
+            sequenceEnd (position + 1)
+
+    let rec scan (start: int) (index: int) (segments: string list) =
+        if index >= text.Length then
+            text.Substring(start) :: segments |> List.rev |> String.concat ""
+        elif text.[index] = '\u001b' && index + 1 < text.Length && text.[index + 1] = '[' then
+            let next = sequenceEnd (index + 2)
+            scan next next (text.Substring(start, index - start) :: segments)
+        else
+            scan start (index + 1) segments
+
+    scan 0 0 []
+
 // ---------------------------------------------------------------------------
 // Raw codes
 // ---------------------------------------------------------------------------

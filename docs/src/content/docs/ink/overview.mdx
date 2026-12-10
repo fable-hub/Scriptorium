@@ -48,3 +48,30 @@ There are foreground colours (`red`, `green`, `blue`, …), background colours (
 ## NO_COLOR
 
 `Scriptorium.Ink` follows the [no-color.org](https://no-color.org) convention. When `NO_COLOR` is set, colour functions return the string unchanged. Style functions (`bold`, `dim`, etc.) always apply regardless.
+
+## Terminal support
+
+`supportsColor` returns whether colours and styles written to a standard stream are shown. It returns `false` if:
+
+- `NO_COLOR` is set
+- `TERM` is `dumb`
+- the stream is not a terminal, for example when it is redirected to a file or a pipe
+
+On BEAM, standard error is reported as a terminal when standard output is one.
+
+`stripStyles` removes the colours and styles from a string.
+
+Use them together to write to a stream that may be redirected:
+
+```fsharp
+let report (message: string) =
+    let text =
+        if supportsColor StandardStream.Error then
+            message
+        else
+            stripStyles message
+
+    eprintfn "%s" text
+
+report $"""{red "Error:"} the file does not exist"""
+```

@@ -261,6 +261,37 @@ let private composition =
         ]
     )
 
+let private stripping =
+    testList (
+        "stripStyles",
+        [
+            test (
+                "removes a colour",
+                fun _ -> assertThat (stripStyles (red "text")) (isEqualTo "text")
+            )
+            test (
+                "removes nested colours and styles",
+                fun _ ->
+                    assertThat
+                        (stripStyles (underline $"""a {red "b"} {bold (bgBlue "c")}"""))
+                        (isEqualTo "a b c")
+            )
+            test (
+                "keeps text without styles",
+                fun _ -> assertThat (stripStyles "plain text") (isEqualTo "plain text")
+            )
+            test ("keeps an empty string", fun _ -> assertThat (stripStyles "") (isEqualTo ""))
+            test (
+                "keeps an escape character that does not start a sequence",
+                fun _ -> assertThat (stripStyles "a\x1bb") (isEqualTo "a\x1bb")
+            )
+            test (
+                "removes a sequence that is not closed",
+                fun _ -> assertThat (stripStyles "text\x1b[31") (isEqualTo "text")
+            )
+        ]
+    )
+
 [<EntryPoint>]
 let main _ =
 
@@ -276,6 +307,7 @@ let main _ =
                     textStyles
                     nesting
                     composition
+                    stripping
                 ]
             )
         ]
