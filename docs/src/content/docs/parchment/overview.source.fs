@@ -106,15 +106,10 @@ let myLogger = Parchment.Create(collectingSink)
 
 Sinks can be added or removed at runtime with `logger.Add(sink)` and `logger.Remove(sink)`.
 
-## Console sinks
+## Console sink
 
-`Universal.console ()` and `Universal.colorAwareConsole ()` write `error` and `warning` messages to standard error, and the other messages to standard output.
+`Universal.console ()` writes `error` and `warning` messages to standard error, and the other messages to standard output.
 
-`Universal.colorAwareConsole ()` also removes the colours and styles from a message when its stream does not show them, as decided by [`supportsColor`](/Scriptorium/ink/overview/#terminal-support):
+If a stream does not show colours, `Universal.console ()` removes the colours, styles and links from the messages written to it. [`supportsColor`](/Scriptorium/ink/overview/#terminal-support) decides it for each stream.
 
 *)
-
-let terminalLogger = Parchment.Create(Universal.colorAwareConsole ())
-
-terminalLogger.info $"""{Scriptorium.Ink.green "Success:"} the build passed"""
-

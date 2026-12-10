@@ -45,16 +45,6 @@ module Universal =
     /// </summary>
     let console () : Sink =
         fun severity msg ->
-            match severity with
-            | Severity.Error -> stderr msg
-            | Severity.Warning -> stderr msg
-            | Severity.Debug
-            | Severity.Info
-            | Severity.Verbose
-            | Severity.Silly -> stdout msg
-
-    let colorAwareConsole () : Sink =
-        fun severity msg ->
             let stream =
                 match severity with
                 | Severity.Error

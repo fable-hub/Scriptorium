@@ -395,11 +395,17 @@ module internal Advanced =
     let logger = Parchment.Create(Universal.console ())
 
     let printDot (result: TestResult) : unit =
-        match result with
-        | TestResult.Passed r -> Host.current.WriteRaw(passedColor r "·")
-        | TestResult.Failed _ -> Host.current.WriteRaw(red "x")
-        | TestResult.Skipped _ -> Host.current.WriteRaw(dim "-")
-        | TestResult.Pending _ -> Host.current.WriteRaw(yellow "*")
+        let dot =
+            match result with
+            | TestResult.Passed r -> passedColor r "·"
+            | TestResult.Failed _ -> red "x"
+            | TestResult.Skipped _ -> dim "-"
+            | TestResult.Pending _ -> yellow "*"
+
+        if supportsColor StandardStream.Output then
+            Host.current.WriteRaw dot
+        else
+            Host.current.WriteRaw(stripStyles dot)
 
     let printRunReport (report: TestRunReport) : unit =
         logger.info ""
