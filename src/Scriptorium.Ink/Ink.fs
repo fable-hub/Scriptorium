@@ -35,61 +35,35 @@ type StandardStream =
     | Error
 
 let private isDumbTerminal () : bool =
-#if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
-    emitJsExpr () "typeof process !== 'undefined' && process.env['TERM'] === 'dumb'"
-#endif
-
-#if FABLE_COMPILER_PYTHON
-    Fable.Core.PyInterop.emitPyExpr () "__import__('os').environ.get('TERM') == 'dumb'"
-#endif
-
-#if FABLE_COMPILER_BEAM
-    Fable.Core.BeamInterop.emitErlExpr () "os:getenv(\"TERM\") =:= \"dumb\""
-#endif
-
-#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON || FABLE_COMPILER_BEAM)
-    System.Environment.GetEnvironmentVariable("TERM") = "dumb"
-#endif
+    if Compiler.isJavaScript || Compiler.isTypeScript then
+        emitJsExpr () "typeof process !== 'undefined' && process.env['TERM'] === 'dumb'"
+    elif Compiler.isPython then
+        PyInterop.emitPyExpr () "__import__('os').environ.get('TERM') == 'dumb'"
+    elif Compiler.isBeam then
+        BeamInterop.emitErlExpr () "os:getenv(\"TERM\") =:= \"dumb\""
+    else
+        System.Environment.GetEnvironmentVariable("TERM") = "dumb"
 
 let private isTerminal (stream: StandardStream) : bool =
-#if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
-    match stream with
-    | StandardStream.Output ->
-        emitJsExpr
-            ()
-            "typeof process !== 'undefined' && process.stdout != null && process.stdout.isTTY === true"
-    | StandardStream.Error ->
-        emitJsExpr
-            ()
-            "typeof process !== 'undefined' && process.stderr != null && process.stderr.isTTY === true"
-#endif
-
-#if FABLE_COMPILER_PYTHON
-    match stream with
-    | StandardStream.Output ->
-        Fable.Core.PyInterop.emitPyExpr
-            ()
-            "__import__('sys').stdout is not None and __import__('sys').stdout.isatty()"
-    | StandardStream.Error ->
-        Fable.Core.PyInterop.emitPyExpr
-            ()
-            "__import__('sys').stderr is not None and __import__('sys').stderr.isatty()"
-#endif
-
-#if FABLE_COMPILER_BEAM
-    // With -noshell, Erlang reports standard_error as never being a terminal, so both streams use standard_io.
-    ignore stream
-
-    Fable.Core.BeamInterop.emitErlExpr
-        ()
-        "proplists:get_value(terminal, io:getopts(standard_io)) =:= true"
-#endif
-
-#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON || FABLE_COMPILER_BEAM)
-    match stream with
-    | StandardStream.Output -> not System.Console.IsOutputRedirected
-    | StandardStream.Error -> not System.Console.IsErrorRedirected
-#endif
+    if Compiler.isJavaScript || Compiler.isTypeScript then
+        match stream with
+        | StandardStream.Output ->
+            emitJsExpr () "typeof process !== 'undefined' && process.stdout != null && process.stdout.isTTY === true"
+        | StandardStream.Error ->
+            emitJsExpr () "typeof process !== 'undefined' && process.stderr != null && process.stderr.isTTY === true"
+    elif Compiler.isPython then
+        match stream with
+        | StandardStream.Output ->
+            PyInterop.emitPyExpr () "__import__('sys').stdout is not None and __import__('sys').stdout.isatty()"
+        | StandardStream.Error ->
+            PyInterop.emitPyExpr () "__import__('sys').stderr is not None and __import__('sys').stderr.isatty()"
+    elif Compiler.isBeam then
+        // With -noshell, Erlang reports standard_error as never being a terminal, so both streams use standard_io.
+        BeamInterop.emitErlExpr () "proplists:get_value(terminal, io:getopts(standard_io)) =:= true"
+    else
+        match stream with
+        | StandardStream.Output -> not System.Console.IsOutputRedirected
+        | StandardStream.Error -> not System.Console.IsErrorRedirected
 
 let supportsColor (stream: StandardStream) : bool =
     colorsEnabled && not (isDumbTerminal ()) && isTerminal stream
