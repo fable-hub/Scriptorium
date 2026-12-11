@@ -215,6 +215,30 @@ let tests =
                     )
 
                     Test.testProperty (
+                        "derived Set and Map of user types are valid",
+                        property {
+                            let config = DeriveConfig.defaults |> DeriveConfig.setSeqRange (Range.linear 0 10)
+                            let! suits = Derive.genWith<Set<Suit>> config
+                            let! pairs = Derive.genWith<Set<bool * bool>> config
+                            let! prices = Derive.genWith<Set<decimal>> config
+                            let! bySuit = Derive.genWith<Map<Suit, int>> config
+
+                            let isValidSet (s: Set<'T>) =
+                                s = (s |> Set.toList |> Set.ofList) && s |> Set.forall (fun x -> Set.contains x s)
+
+                            return
+                                isValidSet suits
+                                && suits.Count <= 4
+                                && isValidSet pairs
+                                && pairs.Count <= 4
+                                && isValidSet prices
+                                && bySuit.Count <= 4
+                                && bySuit = (bySuit |> Map.toList |> Map.ofList)
+                                && bySuit |> Map.forall (fun k v -> Map.tryFind k bySuit = Some v)
+                        }
+                    )
+
+                    Test.testProperty (
                         "derives a nested collection (Map of user key to list of records)",
                         property {
                             // Exponential sizing keeps the shallow cases fast on the default, but a
