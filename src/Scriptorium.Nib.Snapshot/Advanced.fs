@@ -111,7 +111,8 @@ module Advanced =
 
     let defaultSerialize (value: 'a) : string =
 #if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
-        emitJsExpr value "JSON.stringify($0, null, 2)"
+        // JSON.stringify returns undefined for undefined, which is how Fable represents None and unit.
+        emitJsExpr value "JSON.stringify($0, null, 2) ?? 'null'"
 #endif
 #if FABLE_COMPILER_PYTHON
         Fable.Core.PyInterop.emitPyExpr value pythonJsonDumps
@@ -128,17 +129,30 @@ module Advanced =
     let crlfMessage (snapPath: string) (extension: string) : string =
         $"Snapshot file '{snapPath}' has CRLF line endings. Snapshot files must use LF: add '*{extension} text eol=lf' to .gitattributes and check the file out again."
 
+    // Content lines starting with `===`, after any backslashes, are stored with one extra leading backslash.
+    let private isMarkerLike (line: string) = line.TrimStart('\\').StartsWith("===")
+
+    let private escapeLine (line: string) =
+        if isMarkerLike line then "\\" + line else line
+
+    let private unescapeLine (line: string) =
+        if line.StartsWith("\\") && isMarkerLike line then
+            line.Substring(1)
+        else
+            line
+
     let parseSnapshotFile (content: string) : Map<string, string> =
         let rec parse lines snapshots name contentLines inContent =
             match lines with
             | [] -> snapshots
             | line :: rest ->
-                if line = "=== end-snapshot ===" && inContent then
-                    parse rest (Map.add name (String.concat "\n" (List.rev contentLines)) snapshots) "" [] false
+                if inContent then
+                    if line = "=== end-snapshot ===" then
+                        parse rest (Map.add name (String.concat "\n" (List.rev contentLines)) snapshots) "" [] false
+                    else
+                        parse rest snapshots name (unescapeLine line :: contentLines) true
                 elif line.Length > 7 && line.StartsWith("=== ") && line.EndsWith(" ===") then
                     parse rest snapshots (line.Substring(4, line.Length - 8)) [] true
-                elif inContent then
-                    parse rest snapshots name (line :: contentLines) true
                 else
                     parse rest snapshots name contentLines inContent
 
@@ -152,7 +166,7 @@ module Advanced =
                 $"=== {name} ==="
 
                 if not (System.String.IsNullOrEmpty(content)) then
-                    content
+                    content.Split('\n') |> Array.map escapeLine |> String.concat "\n"
 
                 "=== end-snapshot ==="
                 ""
