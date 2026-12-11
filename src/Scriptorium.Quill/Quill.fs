@@ -193,7 +193,7 @@ module internal Advanced =
                         TestResult.Failed
                             {
                                 Path = currentPath
-                                Message = ex.Message
+                                Message = exceptionMessage ex
                                 ExceptionType = exceptionTypeName ex
                                 StackTrace = exceptionStackTrace ex
                                 FilePath = def.FilePath

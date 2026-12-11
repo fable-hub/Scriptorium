@@ -51,9 +51,15 @@ let inline private runFixture (name: string) : Async<int * string> =
             "$0(process.execPath, [...process.execArgv, process.argv[1]], { timeout: 20000, env: { ...process.env, QUILL_FIXTURE: $1 } }, (error, _, stderr) => $2(error ? error.code : 0, stderr))"
     )
 
+let private failWithRaw (value: obj) : Async<unit> =
+    Async.FromContinuations(fun (_, fail, _) -> fail (unbox<exn> value))
+
 let private fixtures =
     Map.ofList
         [
+            "fails-with-a-string",
+            fun () -> runTests [ testAsync ("fails with a string", failWithRaw "boom") ]
+
             "never-completes",
             fun () ->
                 runTests
@@ -118,6 +124,54 @@ let private processTests =
                         async {
                             let! code, _ = runFixture "two-runs"
                             assertThat code (isEqualTo 1)
+                        }
+                    )
+
+                    testAsync (
+                        "reports a test that fails with a string",
+                        timeout 20_000,
+                        async {
+                            let! code, stderr = runFixture "fails-with-a-string"
+
+                            assertThat code (isEqualTo 1)
+
+                            assertThat
+                                stderr
+                                (satisfy (fun s -> s.Contains "fails with a string" && s.Contains "boom"))
+                        }
+                    )
+                ]
+            )
+
+            testList (
+                "Failures that are not Error objects",
+                [
+                    for name, value in
+                        [
+                            "a string", box "boom"
+                            "null", null
+                            "undefined", emitJsExpr () "undefined"
+                            "a number", box 42
+                        ] do
+                        testAsync (
+                            $"a test that fails with {name} is reported as failed",
+                            async {
+                                let! results = runToResults [ testAsync ("raw", failWithRaw value) ]
+
+                                match results with
+                                | [ TestResult.Failed r ] -> assertThat r.Message isNotNull
+                                | _ -> failwith "Expected one failed result"
+                            }
+                        )
+
+                    testAsync (
+                        "a test that fails with a string keeps the string as its message",
+                        async {
+                            let! results = runToResults [ testAsync ("raw", failWithRaw "boom") ]
+
+                            match results with
+                            | [ TestResult.Failed r ] -> assertThat r.Message (isEqualTo "boom")
+                            | _ -> failwith "Expected one failed result"
                         }
                     )
                 ]

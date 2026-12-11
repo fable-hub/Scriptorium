@@ -22,6 +22,16 @@ module Prelude =
     /// Put the terminal into a state where the runner's output renders correctly.
     let initTerminal () : unit = Host.current.InitTerminal()
 
+    /// The message of an exception, or the failure value itself as text when JavaScript code
+    /// rejected or threw something that is not an <c>Error</c>.
+    let exceptionMessage (ex: exn) : string =
+        if isNull (box ex) then
+            "null"
+        elif isNull ex.Message then
+            string ex
+        else
+            ex.Message
+
     /// The runtime type name of an exception, or <c>None</c> when the target cannot report one.
     let exceptionTypeName (ex: exn) : string option = Host.current.ExceptionTypeName ex
 
