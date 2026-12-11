@@ -1,0 +1,8 @@
+=== multi-line ===
+line 1
+line 2
+=== end-snapshot ===
+
+=== other ===
+kept
+=== end-snapshot ===

@@ -90,3 +90,24 @@ Multiple snapshots from the same test file share one `.snap` file, keyed by name
 }
 === end-snapshot ===
 ```
+
+## Line endings
+
+Snapshot files use LF line endings. A snapshot assertion fails when its `.snap` file contains CRLF line endings.
+
+Add this line to the `.gitattributes` file of your repository, so that Git checks out snapshot files with LF on every platform:
+
+```text
+*.snap text eol=lf
+```
+
+`.gitattributes` does not change files that are already checked out. To check them out again:
+
+```sh
+git rm --cached -r .
+git reset --hard
+```
+
+`git reset --hard` discards uncommitted changes.
+
+Running with `UPDATE_SNAPSHOTS=1` also rewrites snapshot files with LF line endings.
