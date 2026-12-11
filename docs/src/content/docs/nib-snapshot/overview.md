@@ -21,7 +21,7 @@ Snapshot files live in a `__snapshots__` directory next to the test file with a 
 
 ## Usage with Scriptorium.Quill
 
-The recommended approach is `ctx.snapshot` - it uses the full test path as the snapshot name automatically, so snapshot names are always unique and renaming a test is enough to regenerate its snapshot:
+The recommended approach is `ctx.snapshot` - it uses the full test path as the snapshot name automatically, and renaming a test is enough to regenerate its snapshot:
 
 ```fsharp
 test ("user record", fun t ->
@@ -33,6 +33,8 @@ test ("DU shape", fun t ->
     t.snapshotWith (sprintf "%A", Shape.Circle 5.0)
 )
 ```
+
+Call `ctx.snapshot` or `ctx.snapshotWith` once per test. A second call in the same test fails. To snapshot several values in one test, use `Snapshot.matches` with a unique name for each value.
 
 ## Standalone usage
 
@@ -90,6 +92,8 @@ Multiple snapshots from the same test file share one `.snap` file, keyed by name
 }
 === end-snapshot ===
 ```
+
+A content line that starts with `===` is stored with an extra leading `\`. The `\` is removed when the file is read.
 
 ## Line endings
 

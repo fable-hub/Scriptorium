@@ -339,6 +339,56 @@ let main _ =
                             (isEqualTo (true, None))
                 )
 
+                test (
+                    "default serializer writes None and unit as null",
+                    fun _ ->
+                        assertThat (Advanced.defaultSerialize (None: int option)) (isEqualTo "null")
+                        assertThat (Advanced.defaultSerialize ()) (isEqualTo "null")
+                )
+
+                test (
+                    "snapshot values with === lines are read back unchanged",
+                    fun _ ->
+                        let entries =
+                            Map
+                                [
+                                    "markers", "=== other ===\nkept\n=== end-snapshot ===\n\\=== escaped"
+                                    "after", "still here"
+                                ]
+
+                        assertThat
+                            (Advanced.parseSnapshotFile (Advanced.formatSnapshotFile entries))
+                            (isEqualTo entries)
+                )
+
+                test (
+                    "ctx.snapshot fails when called twice in a test",
+                    fun _ ->
+                        let cfg =
+                            { SnapshotConfig.Default with
+                                DirectoryName = "__duplicate__"
+                                AutoCreate = false
+                            }
+
+                        let ctx: TestContext =
+                            {
+                                Name = "twice"
+                                FilePath = __SOURCE_DIRECTORY__ + "/Main.fs"
+                                Path = [ "duplicate"; "twice" ]
+                                Store = TestStore()
+                            }
+
+                        try
+                            ctx.snapshot (1, cfg)
+                        with _ ->
+                            ()
+
+                        assertThat
+                            (fun () -> ctx.snapshot (2, cfg))
+                            (throwsWithMessage
+                                "ctx.snapshot was already called for 'duplicate > twice'. Call it once per test, or use Snapshot.matches with a unique name for each value.")
+                )
+
             ]
         )
 
