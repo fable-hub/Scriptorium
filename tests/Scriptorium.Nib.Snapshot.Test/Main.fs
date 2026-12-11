@@ -8,6 +8,19 @@ open type Scriptorium.Quill.Test
 open type Scriptorium.Quill.Runner
 
 open Scriptorium.Quill
+open Scriptorium.Quill.Configurers
+open Fable.Core
+
+type Person =
+    {
+        Name: string
+        Age: int
+    }
+
+type Shape =
+    | Circle of float
+    | Square of float
+    | Empty
 
 [<EntryPoint>]
 let main _ =
@@ -155,6 +168,118 @@ let main _ =
 
                             assertThat actual (isEqualTo expected)
                         }
+                )
+
+                test (
+                    "default serializer keeps the data of F# values",
+                    fun _ ->
+                        let differs (a: 'T) (b: 'T) =
+                            assertThat
+                                (Advanced.defaultSerialize a)
+                                (isNotEqualTo (Advanced.defaultSerialize b))
+
+                        differs
+                            {
+                                Name = "Al"
+                                Age = 3
+                            }
+                            {
+                                Name = "Bob"
+                                Age = 99
+                            }
+
+                        differs
+                            [
+                                1
+                                2
+                            ]
+                            [ 7 ]
+
+                        differs 1.5m 1.9m
+                        differs (Map [ "a", 1 ]) (Map [ "a", 2 ])
+
+                        differs
+                            (Set
+                                [
+                                    1
+                                    2
+                                ])
+                            (Set [ 3 ])
+
+                        differs
+                            [|
+                                1.5
+                                2.5
+                            |]
+                            [|
+                                1.5
+                                2.25
+                            |]
+                )
+
+                test (
+                    "default serializer keeps union cases",
+                    skipIf Compiler.isDotnet,
+                    fun _ ->
+                        let differs (a: 'T) (b: 'T) =
+                            assertThat
+                                (Advanced.defaultSerialize a)
+                                (isNotEqualTo (Advanced.defaultSerialize b))
+
+                        differs (Circle 1.0) (Square 1.0)
+                        differs (Circle 1.0) (Circle 2.0)
+                        differs [ Empty ] [ Circle 1.0 ]
+                )
+
+                test (
+                    "default serializer writes F# values as JSON",
+                    skipIf Compiler.isDotnet,
+                    fun _ ->
+                        let value =
+                            {|
+                                Person =
+                                    {
+                                        Name = "Al"
+                                        Age = 3
+                                    }
+                                Shapes =
+                                    [
+                                        Circle 1.5
+                                        Empty
+                                    ]
+                                Price = 1.5m
+                                Scores = Map [ "a", 1 ]
+                            |}
+
+                        let name, age =
+                            if Compiler.isPython then
+                                "name", "age"
+                            else
+                                "Name", "Age"
+
+                        assertThat
+                            (Advanced.defaultSerialize value)
+                            (isEqualTo
+                                $$"""{
+  "Person": {
+    "{{name}}": "Al",
+    "{{age}}": 3
+  },
+  "Price": "1.5",
+  "Scores": [
+    [
+      "a",
+      1
+    ]
+  ],
+  "Shapes": [
+    [
+      "Circle",
+      1.5
+    ],
+    "Empty"
+  ]
+}""")
                 )
 
             ]
