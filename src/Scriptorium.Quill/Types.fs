@@ -20,6 +20,33 @@ type TestConfig =
             SlowThresholdMs = 300
         }
 
+/// <summary>A key for one value in a <see cref="TestStore"/>.</summary>
+/// <remarks>Keys are compared by reference: only code that holds the key can read or write its value.</remarks>
+[<Sealed>]
+type TestStoreKey<'T>() =
+    // On BEAM, Fable compares class instances by value unless the class has a mutable field.
+    let mutable identity = ()
+    member private _.Identity = identity
+
+/// <summary>Values attached to one test run. Each run of a test gets a new, empty store.</summary>
+[<Sealed>]
+type TestStore() =
+    let sync = obj ()
+    let mutable entries: (obj * obj) list = []
+
+    /// <summary>The value stored under <c>key</c>, or <c>None</c> when there is none.</summary>
+    member _.TryGet(key: TestStoreKey<'T>) : 'T option =
+        lock sync (fun () ->
+            entries
+            |> List.tryPick (fun (k, v) -> if obj.ReferenceEquals(k, key) then Some(unbox<'T> v) else None)
+        )
+
+    /// <summary>Stores <c>value</c> under <c>key</c>, replacing any previous value.</summary>
+    member _.Set(key: TestStoreKey<'T>, value: 'T) : unit =
+        lock sync (fun () ->
+            entries <- (box key, box value) :: (entries |> List.filter (fun (k, _) -> not (obj.ReferenceEquals(k, key))))
+        )
+
 /// Context injected into test bodies that use the <c>fun t -&gt; ...</c> signature.
 /// Carries the test's own metadata so helpers (e.g. snapshot) can use it
 /// without the author having to repeat the test name.
@@ -29,6 +56,8 @@ type TestContext =
         FilePath: string
         /// Full path from the root testList down to this test, e.g. ["Suite"; "Group"; "test name"].
         Path: string list
+        /// Values that helpers attach to this test run.
+        Store: TestStore
     }
 
 [<RequireQualifiedAccess>]

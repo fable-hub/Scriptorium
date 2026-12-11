@@ -102,6 +102,31 @@ test("user profile", fun t ->
 )
 ```
 
+### Per-test state
+
+`ctx.Store` holds values that an extension attaches to the current test run. Each run of a test gets a new, empty store.
+
+Values are read and written with a `TestStoreKey<'T>`. Keys are compared by reference, so create one key per kind of value, as a private module-level value. Only code that holds the key can read or write its value.
+
+```fsharp
+let private usedNames = TestStoreKey<Set<string>>()
+
+type TestContext with
+
+    member ctx.claim(name: string) =
+        let used = ctx.Store.TryGet usedNames |> Option.defaultValue Set.empty
+
+        if used.Contains name then
+            failwith $"'{name}' was already used in this test."
+
+        ctx.Store.Set(usedNames, used.Add name)
+```
+
+| Member | Description |
+| --- | --- |
+| `TryGet(key)` | The value stored under `key`, or `None` when there is none. |
+| `Set(key, value)` | Stores `value` under `key`, replacing any previous value. |
+
 ## Patterns for extension
 
 | What you need | Approach | Example |

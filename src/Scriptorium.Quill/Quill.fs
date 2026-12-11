@@ -224,6 +224,7 @@ module internal Advanced =
                                                 Name = ctx.Name
                                                 FilePath = ctx.FilePath
                                                 Path = List.rev (ctx.Name :: path)
+                                                Store = TestStore()
                                             }
 
                                         // The clock starts here, not where the job was entered: on
@@ -262,6 +263,7 @@ module internal Advanced =
                                             Name = ctx.Name
                                             FilePath = ctx.FilePath
                                             Path = List.rev (ctx.Name :: path)
+                                            Store = TestStore()
                                         }
 
                                     match effectiveConfig.TimeoutMs with

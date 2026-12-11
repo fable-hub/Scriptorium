@@ -250,6 +250,62 @@ let main _ =
             "Runner",
             [
 
+                testList (
+                    "Test store",
+                    [
+                        test (
+                            "a key reads back only its own value",
+                            fun _ ->
+                                let store = TestStore()
+                                let first = TestStoreKey<int>()
+                                let second = TestStoreKey<int>()
+
+                                store.Set(first, 1)
+
+                                assertThat (store.TryGet first) (isEqualTo (Some 1))
+                                assertThat (store.TryGet second) (isEqualTo None)
+                        )
+
+                        test (
+                            "Set replaces the previous value",
+                            fun _ ->
+                                let store = TestStore()
+                                let key = TestStoreKey<string>()
+
+                                store.Set(key, "a")
+                                store.Set(key, "b")
+
+                                assertThat (store.TryGet key) (isEqualTo (Some "b"))
+                        )
+
+                        testAsync (
+                            "each test run gets an empty store",
+                            fun _ ->
+                                async {
+                                    let key = TestStoreKey<bool>()
+
+                                    let body (t: TestContext) =
+                                        if t.Store.TryGet key = Some true then
+                                            failwith "store was not empty"
+
+                                        t.Store.Set(key, true)
+
+                                    let inner =
+                                        [
+                                            test ("a", body)
+                                            test ("b", body)
+                                        ]
+
+                                    let! first = runToResults inner
+                                    let! second = runToResults inner
+
+                                    assertThat (failedCount (first @ second)) (isEqualTo 0)
+                                    assertThat (List.length (first @ second)) (isEqualTo 4)
+                                }
+                        )
+                    ]
+                )
+
                 // ------------------------------------------------------------------
                 // Basic pass / fail
                 // ------------------------------------------------------------------
