@@ -79,11 +79,8 @@ module Derive =
             let setType = setDef.MakeGenericType [| elementType |]
             Activator.CreateInstance(setType, [| makeTypedList elementType values |])
         else
-            // Fable erases generics and compares structurally, so we borrow a comparable witness
-            // type to satisfy the checker. Cast the WHOLE list (an identity coercion), NOT per element:
-            // a per-element `unbox<int>` would coerce non-numeric values to 0 (a union case -> `0`),
-            // silently corrupting Set/Map of user types.
-            (box values |> unbox<int list>) |> Set.ofList |> box
+            // Fable picks the comparer from the witness type: `int` uses JS `<`, an interface uses structural compare.
+            (box values |> unbox<IComparable list>) |> Set.ofList |> box
 
     let private makeTypedMap (keyType: Type) (valueType: Type) (pairs: obj list) : obj =
         if Compiler.isDotnet then
@@ -103,8 +100,8 @@ module Derive =
 
             Activator.CreateInstance(mapType, [| makeTypedList tupleType pairs |])
         else
-            // See makeTypedSet for why the cast is applied to the whole list.
-            (box pairs |> unbox<(int * obj) list>) |> Map.ofList |> box
+            // See makeTypedSet for the witness type.
+            (box pairs |> unbox<(IComparable * obj) list>) |> Map.ofList |> box
 
     let rec private build (config: DeriveConfig) (state: RecursionState) (t: Type) : Gen<obj> =
         let maxDepth = DeriveConfig.recursionDepth config
