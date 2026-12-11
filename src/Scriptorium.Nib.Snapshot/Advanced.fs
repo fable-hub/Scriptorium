@@ -82,17 +82,27 @@ module Advanced =
         System.IO.File.WriteAllText(pathStr, content)
 #endif
 
+#if FABLE_COMPILER_PYTHON
+    // Same JSON shapes as the toJSON methods of fable-library-js.
+    [<Literal>]
+    let private pythonJsonDumps =
+        "__import__('json').dumps($0, indent=2, default=lambda o: ("
+        + "str(o) if isinstance(o, __import__('decimal').Decimal) "
+        + "else float(o) if type(o).__name__ in ('Float32', 'Float64') "
+        + "else int(o) if hasattr(o, '__int__') and not isinstance(o, (bool, int, float)) "
+        + "else (o.name if len(o.fields) == 0 else [o.name, *o.fields]) if hasattr(type(o), 'cases') and hasattr(o, 'tag') "
+        + "else [[k, v] for k, v in o.items()] if isinstance(o, __import__('collections.abc').abc.Mapping) "
+        + "else list(o) if isinstance(o, __import__('collections.abc').abc.Iterable) "
+        + "else {s: getattr(o, s) for s in type(o).__slots__} if getattr(type(o), '__slots__', None) "
+        + "else vars(o)))"
+#endif
+
     let defaultSerialize (value: 'a) : string =
 #if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
         emitJsExpr value "JSON.stringify($0, null, 2)"
 #endif
 #if FABLE_COMPILER_PYTHON
-        // System.Text.Json isn't supported by fable-library-python, so serialize with `json`. The
-        // `default` handler unwraps Fable's numeric wrappers (int32, ...) and record objects
-        // (__dict__ or __slots__) to their fields, matching the JS `JSON.stringify` snapshots.
-        Fable.Core.PyInterop.emitPyExpr
-            value
-            "__import__('json').dumps($0, indent=2, sort_keys=True, default=lambda o: int(o) if hasattr(o, '__int__') and not isinstance(o, (bool, int)) else (vars(o) if hasattr(o, '__dict__') else {s: getattr(o, s) for s in getattr(type(o), '__slots__', ())}))"
+        Fable.Core.PyInterop.emitPyExpr value pythonJsonDumps
 #endif
 #if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON)
         let options = System.Text.Json.JsonSerializerOptions(WriteIndented = true)
