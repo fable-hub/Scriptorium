@@ -282,6 +282,63 @@ let main _ =
 }""")
                 )
 
+                test (
+                    "snapshot files with CRLF line endings fail with a hint",
+                    fun _ ->
+                        let cfg =
+                            { SnapshotConfig.Default with
+                                DirectoryName = "__crlf__"
+                                AutoCreate = false
+                            }
+
+                        let testFile = __SOURCE_DIRECTORY__ + "/Main.fs"
+                        let snapPath = Advanced.snapshotFilePath cfg testFile
+
+                        let entries =
+                            Map
+                                [
+                                    "multi-line", "line 1\nline 2"
+                                    "other", "kept"
+                                ]
+
+                        let lf = Advanced.formatSnapshotFile entries
+
+                        Advanced.writeFile snapPath (lf.Replace("\n", "\r\n"))
+
+                        let failure =
+                            try
+                                assertThat "kept" (Snapshot.matches ("other", cfg))
+                                None
+                            with ex ->
+                                Some ex.Message
+
+                        let updated = Advanced.runSnapshot cfg "other" testFile true id "kept"
+
+                        let fileAfter = Advanced.readFile snapPath
+
+                        Advanced.writeFile snapPath lf
+
+                        assertThat failure (isEqualTo (Some(Advanced.crlfMessage snapPath ".snap")))
+                        assertThat updated (isEqualTo (true, None))
+                        assertThat fileAfter (isEqualTo (Some lf))
+                )
+
+                test (
+                    "values with CRLF line endings match LF snapshots",
+                    fun _ ->
+                        let cfg =
+                            { SnapshotConfig.Default with
+                                DirectoryName = "__crlf__"
+                                AutoCreate = false
+                            }
+
+                        let testFile = __SOURCE_DIRECTORY__ + "/Main.fs"
+
+                        assertThat
+                            (Advanced.runSnapshot cfg "multi-line" testFile false id "line 1\r\nline 2")
+                            (isEqualTo (true, None))
+                )
+
             ]
         )
 

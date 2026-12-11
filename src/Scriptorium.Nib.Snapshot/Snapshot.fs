@@ -41,18 +41,21 @@ type Snapshot =
             (fun value ->
                 let snapPath = Advanced.snapshotFilePath cfg testFile
 
-                let snapshots =
-                    match Advanced.readFile snapPath with
-                    | Some content -> Advanced.parseSnapshotFile content
-                    | None -> Map.empty
+                match Advanced.readFile snapPath with
+                | Some content when Advanced.hasCarriageReturn content -> Advanced.crlfMessage snapPath cfg.Extension
+                | content ->
+                    let snapshots =
+                        match content with
+                        | Some content -> Advanced.parseSnapshotFile content
+                        | None -> Map.empty
 
-                match Map.tryFind snapshotName snapshots with
-                | Some expected ->
-                    let actual = serialize value
-                    let diff = Diff.format expected actual
-                    $"Snapshot '{snapshotName}' mismatch\n\nDiff:{diff}\n"
-                | None ->
-                    $"Snapshot '{snapshotName}' does not exist. Run with {cfg.UpdateEnvironmentVariable}=1 to create it."
+                    match Map.tryFind snapshotName snapshots with
+                    | Some expected ->
+                        let actual = Advanced.normalizeNewlines (serialize value)
+                        let diff = Diff.format expected actual
+                        $"Snapshot '{snapshotName}' mismatch\n\nDiff:{diff}\n"
+                    | None ->
+                        $"Snapshot '{snapshotName}' does not exist. Run with {cfg.UpdateEnvironmentVariable}=1 to create it."
             )
 
     /// <summary>

@@ -47,7 +47,16 @@ module Advanced =
             fs?readFileSync (pathStr, "utf8") |> Some
         with _ ->
             None
-#else
+#endif
+#if FABLE_COMPILER_PYTHON
+        // fable-library's File.ReadAllText reads in text mode, which turns CRLF into LF.
+        try
+            Fable.Core.PyInterop.emitPyExpr pathStr "open($0, encoding='utf-8', newline='').read()"
+            |> Some
+        with _ ->
+            None
+#endif
+#if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON)
         try
             System.IO.File.ReadAllText(pathStr) |> Some
         with _ ->
@@ -71,7 +80,10 @@ module Advanced =
 #if FABLE_COMPILER_PYTHON
         let dir: string = Fable.Core.PyInterop.emitPyExpr pathStr "__import__('os').path.dirname($0)"
         Fable.Core.PyInterop.emitPyStatement dir "__import__('os').makedirs($0, exist_ok=True)"
-        System.IO.File.WriteAllText(pathStr, content)
+        // fable-library's File.WriteAllText writes CRLF and the locale encoding on Windows.
+        Fable.Core.PyInterop.emitPyStatement
+            (pathStr, content)
+            "with open($0, 'w', encoding='utf-8', newline='') as f: f.write($1)"
 #endif
 #if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON)
         let dir = System.IO.Path.GetDirectoryName(pathStr)
@@ -108,6 +120,13 @@ module Advanced =
         let options = System.Text.Json.JsonSerializerOptions(WriteIndented = true)
         System.Text.Json.JsonSerializer.Serialize(value, options)
 #endif
+
+    let normalizeNewlines (text: string) : string = text.Replace("\r\n", "\n")
+
+    let hasCarriageReturn (content: string) : bool = content.Contains("\r")
+
+    let crlfMessage (snapPath: string) (extension: string) : string =
+        $"Snapshot file '{snapPath}' has CRLF line endings. Snapshot files must use LF: add '*{extension} text eol=lf' to .gitattributes and check the file out again."
 
     let parseSnapshotFile (content: string) : Map<string, string> =
         let rec parse lines snapshots name contentLines inContent =
@@ -162,15 +181,19 @@ module Advanced =
         : bool * string option
         =
         let snapPath = snapshotFilePath config testFilePath
-        let actual = serialize value
+        let actual = normalizeNewlines (serialize value)
 
         withFileLock snapPath (fun () ->
+            let content = readFile snapPath
+
             let snapshots =
-                match readFile snapPath with
-                | Some content -> parseSnapshotFile content
+                match content with
+                | Some content -> parseSnapshotFile (normalizeNewlines content)
                 | None -> Map.empty
 
-            if update then
+            if not update && content |> Option.exists hasCarriageReturn then
+                false, None
+            elif update then
                 let newSnapshots = Map.add snapshotName actual snapshots
                 writeFile snapPath (formatSnapshotFile newSnapshots)
                 true, None
