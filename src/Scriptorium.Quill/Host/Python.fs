@@ -8,10 +8,8 @@ module internal PythonHost =
         emitPyExpr () "__import__('time').perf_counter() * 1000.0"
 
     let inline withTimeout (ms: int) (computation: Async<unit>) : Async<unit> =
-        // Python drives its asyncs on one loop and BEAM on cheap processes, so neither starves
-        // the way the .NET thread pool does; both raise a message-less timeout, hence the
-        // relabelling. `Async.StartImmediate` is not an option on Python - it builds a detached
-        // trampoline whose continuations never reach the caller.
+        // `Async.StartImmediate` is not an option on Python - it builds a detached trampoline whose
+        // continuations never reach the caller.
         async {
             let start = now ()
 

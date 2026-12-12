@@ -1092,9 +1092,6 @@ let main _ =
 
                         testAsync (
                             "an async timeout names the budget it blew",
-                            // Fable's Python runtime raises a message-less builtin TimeoutError,
-                            // which is not the TimeoutException the relabelling matches on.
-                            skipIfPython,
                             fun _ ->
                                 async {
                                     let! results =
