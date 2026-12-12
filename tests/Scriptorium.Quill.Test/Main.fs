@@ -18,8 +18,9 @@ let private runToResultsWith
     (tests: TestCase list)
     : Async<TestResult list>
     =
-    let anyFocused = Advanced.hasFocused tests
-    Advanced.execute anyFocused (configurer TestConfig.Default) Prelude.processorCount ignore tests
+    let config = configurer TestConfig.Default
+    let anyFocused = Advanced.hasFocusedWith config tests
+    Advanced.execute anyFocused config Prelude.processorCount ignore tests
 
 let private runToResults (tests: TestCase list) : Async<TestResult list> = runToResultsWith id tests
 
@@ -462,6 +463,62 @@ let main _ =
                 testList (
                     "ftest",
                     [
+
+                        testAsync (
+                            "a skipped focused test does not focus the run",
+                            fun _ ->
+                                async {
+                                    let! results =
+                                        runToResults
+                                            [
+                                                test ("normal", fun _ -> ())
+                                                ftest ("focused", skipIf true, fun _ -> ())
+                                            ]
+
+                                    assertThat
+                                        (pathOf (results |> List.find isPassed))
+                                        (isEqualTo [ "normal" ])
+                                }
+                        )
+
+                        testAsync (
+                            "a focused list of pending tests does not focus the run",
+                            fun _ ->
+                                async {
+                                    let! results =
+                                        runToResults
+                                            [
+                                                test ("normal", fun _ -> ())
+                                                ftestList ("focused", [ xtest ("pending", fun _ -> ()) ])
+                                            ]
+
+                                    assertThat
+                                        (pathOf (results |> List.find isPassed))
+                                        (isEqualTo [ "normal" ])
+                                }
+                        )
+
+                        testAsync (
+                            "a focused test in a skipped list does not focus the run",
+                            fun _ ->
+                                async {
+                                    let! results =
+                                        runToResultsWith
+                                            id
+                                            [
+                                                test ("normal", fun _ -> ())
+                                                testList (
+                                                    "group",
+                                                    skipIf true,
+                                                    [ ftest ("focused", fun _ -> ()) ]
+                                                )
+                                            ]
+
+                                    assertThat
+                                        (pathOf (results |> List.find isPassed))
+                                        (isEqualTo [ "normal" ])
+                                }
+                        )
 
                         testAsync (
                             "focused test runs, normal test is skipped",

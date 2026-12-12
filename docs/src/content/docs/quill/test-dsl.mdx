@@ -109,6 +109,8 @@ xtest ("not implemented yet", fun _ ->
 
 A focused test. When any focused test is present, all non-focused tests produce `Skipped` results.
 
+A focused test that is pending or skipped, for example with `skipIfPython` on Python, does not focus the run.
+
 ```fsharp
 ftest ("I'm debugging this", fun _ ->
     assertThat result (isEqualTo expected)

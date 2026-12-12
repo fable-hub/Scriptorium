@@ -7,17 +7,31 @@ open Scriptorium.Quill.Prelude
 
 module internal Advanced =
 
-    let hasFocused (tests: TestCase list) : bool =
-        let rec check test =
-            match test with
-            | TestCase.SyncTest ctx -> ctx.Mark = TestMark.Focused
-            | TestCase.AsyncTest ctx -> ctx.Mark = TestMark.Focused
-            | TestCase.TestList {
-                                    Mark = TestMark.Focused
-                                } -> true
-            | TestCase.TestList ctx -> List.exists check ctx.Tests
+    /// Whether the tree has a focused test that would run under <c>config</c>: a focused test that is
+    /// pending or skipped on this target does not switch the run to focus mode.
+    let hasFocusedWith (config: TestConfig) (tests: TestCase list) : bool =
+        let runs (mark: TestMark) (configurer: TestConfig -> TestConfig) (inherited: TestConfig) =
+            mark <> TestMark.Pending && not (configurer inherited).Skip
 
-        List.exists check tests
+        let rec anyRuns (inherited: TestConfig) test =
+            match test with
+            | TestCase.SyncTest def -> runs def.Mark def.Configurer inherited
+            | TestCase.AsyncTest def -> runs def.Mark def.Configurer inherited
+            | TestCase.TestList def ->
+                def.Mark <> TestMark.Pending
+                && List.exists (anyRuns (def.Configurer inherited)) def.Tests
+
+        let rec check (inherited: TestConfig) test =
+            match test with
+            | TestCase.SyncTest def -> def.Mark = TestMark.Focused && runs def.Mark def.Configurer inherited
+            | TestCase.AsyncTest def -> def.Mark = TestMark.Focused && runs def.Mark def.Configurer inherited
+            | TestCase.TestList def when def.Mark = TestMark.Focused -> anyRuns inherited test
+            | TestCase.TestList def when def.Mark = TestMark.Pending -> false
+            | TestCase.TestList def -> List.exists (check (def.Configurer inherited)) def.Tests
+
+        List.exists (check config) tests
+
+    let hasFocused (tests: TestCase list) : bool = hasFocusedWith TestConfig.Default tests
 
     /// Collects every leaf test path in the tree as a string list (root → leaf).
     let collectPaths (tests: TestCase list) : string list list =
@@ -594,7 +608,7 @@ type Runner =
         else
 
             let globalConfig = configurer TestConfig.Default
-            let anyFocused = hasFocused tests
+            let anyFocused = hasFocusedWith globalConfig tests
             let sw = UniversalStopwatch()
             let now = System.DateTime.Now
 
