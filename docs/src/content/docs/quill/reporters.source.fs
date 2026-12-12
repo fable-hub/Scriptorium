@@ -223,7 +223,7 @@ Two things are the runner's responsibility and happen whatever reporters you reg
 never need to reimplement them:
 
 - **Duplicate test paths** abort the run with an error before any test executes.
-- **The CI focused-tests guard** - when `CI` is set and the suite contains `ftest` or
+- **The CI focused-tests guard** - when `CI` is set to a value other than `false` or `0` and the suite contains `ftest` or
   `ftestList`, the run exits non-zero and prints why.
 
 Dropping `Reporters.console` therefore cannot silently disable either check.

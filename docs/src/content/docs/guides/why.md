@@ -57,5 +57,5 @@ Nothing forces you to use the full stack. Start with what you need.
 ### Respected conventions
 
 - `NO_COLOR` - `Scriptorium.Ink` honours the [no-color.org](https://no-color.org) convention. Set `NO_COLOR=1` to strip all ANSI codes from output.
-- `CI` - `Scriptorium.Quill` detects the `CI` environment variable and refuses to exit with code 0 if focused tests (`ftest`) are committed to the repository.
+- `CI` - `Scriptorium.Quill` detects the `CI` environment variable (any value other than empty, `false` or `0`) and refuses to exit with code 0 if focused tests (`ftest`) are committed to the repository.
 - `UPDATE_SNAPSHOTS` - `Scriptorium.Nib.Snapshot` uses this variable to trigger snapshot updates.

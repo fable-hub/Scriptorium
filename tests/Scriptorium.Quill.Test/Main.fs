@@ -250,6 +250,16 @@ let main _ =
             "Runner",
             [
 
+                test (
+                    "CI is detected unless the variable is empty, false or 0",
+                    fun _ ->
+                        for value in [ null; ""; " "; "false"; "FALSE"; "0" ] do
+                            assertThat (Prelude.isCIValue value) isFalse
+
+                        for value in [ "true"; "1"; "yes"; "github" ] do
+                            assertThat (Prelude.isCIValue value) isTrue
+                )
+
                 testList (
                     "Test store",
                     [

@@ -11,10 +11,15 @@ module Prelude =
 
     let currentPlatform: TargetPlatform = Host.current.Platform
 
-    let isCI: bool =
-        System.Environment.GetEnvironmentVariable "CI"
-        |> System.String.IsNullOrEmpty
-        |> not
+    let internal isCIValue (value: string) : bool =
+        match (if isNull value then "" else value.Trim().ToLowerInvariant()) with
+        | ""
+        | "false"
+        | "0" -> false
+        | _ -> true
+
+    /// Whether the <c>CI</c> environment variable is set to a value other than <c>false</c> or <c>0</c>.
+    let isCI: bool = isCIValue (System.Environment.GetEnvironmentVariable "CI")
 
     /// How many tests the runtime can genuinely run at once.
     let processorCount: int = Host.current.ProcessorCount
