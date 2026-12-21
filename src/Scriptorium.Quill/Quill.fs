@@ -429,14 +429,18 @@ module internal Advanced =
         printResults logger report.Results
         logger.info ""
 
+        // Native AOT cannot run the number formats of printf, such as %02d.
+        let twoDigits (value: int) = (string value).PadLeft(2, '0')
+
         let durationStr =
             if report.Duration < 1000 then
                 $"{report.Duration}ms"
             else
-                $"%.2f{(float report.Duration / 1000.0)}s".Replace(".00s", "s")
+                let hundredths = (report.Duration + 5) / 10
+                $"{hundredths / 100}.{twoDigits (hundredths % 100)}s".Replace(".00s", "s")
 
         let startAt =
-            $"%02d{report.StartTime.Hour}:%02d{report.StartTime.Minute}:%02d{report.StartTime.Second}"
+            $"{twoDigits report.StartTime.Hour}:{twoDigits report.StartTime.Minute}:{twoDigits report.StartTime.Second}"
 
         let parts =
             [
