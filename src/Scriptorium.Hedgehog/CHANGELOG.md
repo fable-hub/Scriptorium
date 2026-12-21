@@ -1,5 +1,5 @@
 ---
-last_commit_released: 0f756b0686e17a5890f4e5af4fbb07cad945cfda
+last_commit_released: f1e4b4fe0a1a20d64de48f7ff1684ef9ba0769b5
 ---
 
 # Changelog
@@ -11,6 +11,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 This changelog is generated using [EasyBuild.ShipIt](https://github.com/easybuild-org/EasyBuild.ShipIt).
 
 ⚠ Only edit the front matter metadata at the top of this file. All other changes will be overwritten when a new release is created.
+
+## 1.0.2 - 2026-12-21
+
+### 🐞 Bug Fixes
+
+* Derive Set and Map of user types correctly on Fable (#48) ([1262b35](https://github.com/fable-hub/Scriptorium/commit/1262b352e94d5fd9aaf79925003c01238f41ff20))
+
+<strong><small>[View changes on Github](https://github.com/fable-hub/Scriptorium/compare/0f756b0686e17a5890f4e5af4fbb07cad945cfda..f1e4b4fe0a1a20d64de48f7ff1684ef9ba0769b5)</small></strong>
 
 ## 1.0.1 - 2026-12-09
 
