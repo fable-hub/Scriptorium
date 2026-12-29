@@ -13,6 +13,11 @@ module Universal =
         #if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
         emitJsStatement msg "(typeof process !== 'undefined' && process.stdout) ? process.stdout.write($0 + '\\n') : console.log($0)"
         #endif
+        #if FABLE_COMPILER_PYTHON
+        // When redirected, Python block-buffers stdout but line-buffers stderr. Without the flush,
+        // messages on stderr would overtake earlier ones on stdout.
+        Fable.Core.PyInterop.emitPyStatement msg "print($0, flush=True)"
+        #endif
         #if FABLE_COMPILER_BEAM
         // Mirrors the stderr branch. Not via Console.WriteLine: fable-library-beam lowers that to
         // io:format("~s~n"), which writes the UTF-8 binary's raw bytes. That renders correctly only
@@ -20,7 +25,7 @@ module Universal =
         // initTerminal) ~s re-encodes each byte as latin1 and mangles any non-ASCII glyph.
         Fable.Core.BeamInterop.emitErlStatement msg "io:format(\"~ts~n\", [$0])"
         #endif
-        #if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_BEAM)
+        #if !(FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON || FABLE_COMPILER_BEAM)
         System.Console.WriteLine(msg)
         #endif
 
